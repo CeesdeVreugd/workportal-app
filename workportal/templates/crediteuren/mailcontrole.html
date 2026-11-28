@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Mailcontrole – Inkoopfacturen{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('crediteuren.index') }}">{{ icon('back') }}Inkoopfacturen</a></div>
+<div class="pagehead"><div><h1>Mailcontrole</h1><p>Waar staan de mails van de <b>{{ total }}</b> facturen die nog open zijn of nog door de boekhouder afgerond moeten worden? Mailbox {{ box }}.</p></div></div>
+{% for name, rows in groups %}
+<section class="card">
+  {% set movable = name != inbox_name and not name.startswith('Geen mail') and not name.startswith('Niet gevonden') %}
+  <form method="post" data-no-draft{% if movable %} data-confirm="{{ rows|length }} mail(s) uit '{{ name }}' terug naar {{ inbox_name or 'Postvak IN' }}?"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-head"><h2>{{ name }} <span class="muted small">({{ rows|length }})</span></h2>
+    {% if name == inbox_name %}<span class="small muted">goed: hier horen ze tot de boekhouder afrondt</span>
+    {% elif movable %}<button class="btn sm primary">{{ icon('refresh') }}Alle terug naar {{ inbox_name or 'Postvak IN' }}</button>{% endif %}</div>
+  <details{% if name != inbox_name %} open{% endif %}><summary class="small">Facturen tonen</summary>
+  <table class="table"><tbody>
+  {% for r in rows %}<tr>{% if movable %}<td style="width:28px"><input type="checkbox" name="iid" value="{{ r.id }}" checked aria-label="Terugzetten"></td>{% endif %}
+    <td><a href="{{ url_for('crediteuren.detail', iid=r.id) }}">{{ r.supplier or 'Onbekend' }}{% if r.invoice_no %} · {{ r.invoice_no }}{% endif %}</a></td>
+    <td class="small muted nowrap">{{ STATUS.get(r.status, r.status) }}{% if r.status == 'snelstart' %} · af te ronden{% endif %}</td>
+    <td class="small muted nowrap hide-m">{{ r.received_at|dt('%d-%m-%Y') }}</td></tr>{% endfor %}
+  </tbody></table></details>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

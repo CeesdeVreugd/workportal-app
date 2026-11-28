@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V250: inkoopmails niet in Verwerkt voor afronden boekhouder"
+set "OMSCHRIJVING=WorkPortal V251: mailcontrole inkoopfacturen"
 
 echo.
 echo ============================================

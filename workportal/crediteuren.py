@@ -2834,3 +2834,87 @@ def move_reminder_mail(conn, iid):
         log(conn, iid, f"Mail naar '{folder}' verplaatsen mislukt: {str(exc)[:200]}")
         conn.commit()
         return False
+
+
+# ------------------------------------------------------------------ mailcontrole: waar staan de mails van open facturen?
+
+def mail_locations(conn, box=None):
+    """Voor elke factuur die nog niet door de boekhouder is afgerond: in welke map staat de factuurmail?
+    Geeft {mapnaam: [factuur-rijen]} met de speciale groepen 'Geen mail (geüpload)' en 'Niet gevonden (verwijderd?)'."""
+    from .mail import graph_message, _gcall, GraphError
+    box = box or _setting(conn, "cred_mailbox", DEFAULT_MAILBOX)
+    names = {}
+
+    def fname(fid):
+        if fid not in names:
+            try:
+                names[fid] = _gcall("GET", f"/users/{box}/mailFolders/{fid}", params={"$select": "displayName"}).get("displayName") or "?"
+            except GraphError:
+                names[fid] = "?"
+        return names[fid]
+    rows = conn.execute("SELECT id, supplier, invoice_no, status, mail_id, mail_archive, source, received_at FROM invoices"
+                        " WHERE IFNULL(is_reminder, 0) = 0 AND (status IN ('nieuw','erp','buiten','ss_eerst')"
+                        " OR (status = 'snelstart' AND IFNULL(mail_archive, '') IN ('', 'gevraagd', 'mislukt')))"
+                        " ORDER BY received_at").fetchall()
+    from concurrent.futures import ThreadPoolExecutor
+    mails = [r for r in rows if r["source"] == "mail" and r["mail_id"]]
+    with ThreadPoolExecutor(max_workers=8) as ex:   # parallel: honderden mails binnen een paar seconden
+        found = dict(zip([r["id"] for r in mails],
+                         ex.map(lambda r: (graph_message(box, r["mail_id"].split(":")[0], fields="id,parentFolderId") or {}).get("parentFolderId"), mails)))
+    out = {}
+    for r in rows:
+        if r["source"] != "mail" or not r["mail_id"]:
+            key, fid = "Geen mail (geüpload of met de hand)", None
+        else:
+            fid = found.get(r["id"])
+            key = fname(fid) if fid else "Niet gevonden (verwijderd of definitief weg)"
+        out.setdefault(key, []).append(dict(r, folder_id=fid))
+    return out
+
+
+@bp.route("/mailcontrole", methods=["GET", "POST"])
+@require(MODULE, BEHEER)
+def mail_check():
+    """Beheer: waar staan de mails van de facturen die nog open zijn (of door de boekhouder afgerond moeten worden)?"""
+    conn = get_db()
+    if not mail_configured():
+        flash("De mailbox is niet gekoppeld.", "error")
+        return redirect(url_for("crediteuren.index"))
+    box = _setting(conn, "cred_mailbox", DEFAULT_MAILBOX)
+    if request.method == "POST":
+        from .mail import graph_move, graph_wellknown_id, GraphError
+        inbox = graph_wellknown_id(box, "inbox")
+        ids = [int(x) for x in request.form.getlist("iid") if x.isdigit()]
+        n = 0
+        for iid in ids[:500]:
+            r = conn.execute("SELECT id, mail_id FROM invoices WHERE id = ? AND source = 'mail'", (iid,)).fetchone()
+            if not r or not r["mail_id"]:
+                continue
+            mid = r["mail_id"].split(":")[0]
+            try:
+                nid = graph_move(box, mid, inbox)
+            except GraphError:
+                continue
+            if nid:
+                conn.execute("UPDATE invoices SET mail_id = ? WHERE id = ?", (nid + r["mail_id"][len(mid):], iid))
+            conn.execute("UPDATE invoices SET mail_archive = NULL WHERE id = ? AND mail_archive = 'verplaatst'", (iid,))
+            log(conn, iid, "Mail teruggezet naar Postvak IN (mailcontrole)", g.user["id"])
+            conn.commit()
+            n += 1
+        flash(f"{n} mail{'s' if n != 1 else ''} teruggezet naar Postvak IN.", "ok")
+        return redirect(url_for("crediteuren.mail_check"))
+    try:
+        groups = mail_locations(conn, box)
+    except Exception as exc:  # noqa: BLE001
+        flash(f"Mailbox lezen mislukt: {exc}", "error")
+        return redirect(url_for("crediteuren.index"))
+    from .mail import graph_wellknown_id
+    inbox_name = None
+    try:
+        from .mail import _gcall
+        inbox_name = _gcall("GET", f"/users/{box}/mailFolders/inbox", params={"$select": "displayName"}).get("displayName")
+    except Exception:  # noqa: BLE001
+        pass
+    total = sum(len(v) for v in groups.values())
+    order = sorted(groups.items(), key=lambda kv: (kv[0] != inbox_name, -len(kv[1])))
+    return render_template("crediteuren/mailcontrole.html", groups=order, total=total, inbox_name=inbox_name, box=box, STATUS=STATUS)

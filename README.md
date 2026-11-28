@@ -1020,6 +1020,9 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V251 (2.28.0)
+- Inkoopfacturen › **Mailcontrole** (knop bovenaan, beheerders): per map in de factuurmailbox hoeveel mails er staan van facturen die nog open zijn of nog door de boekhouder afgerond moeten worden (Postvak IN, 01-Verwerkt, andere mappen, 'niet gevonden' = verwijderd, 'geen mail' = geüpload). Per map *Alle terug naar Postvak IN* (aan te vinken), met een regel in het logboek van elke kaart.
+
 ## V250 (2.27.9)
 - Inkoopfacturen › mail naar 01-Verwerkt: elk half uur controle. Staat de mail van een factuur die nog níet door de boekhouder is afgerond in 01-Verwerkt (bijv. door een Outlook-regel of met de hand), dan gaat hij terug naar Postvak IN, met een regel in het logboek van de kaart. Bij het afronden gaan van onze eigen verzonden mails alleen die van déze factuur mee ([WP-F…]).
 
