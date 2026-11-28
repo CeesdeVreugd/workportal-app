@@ -1020,6 +1020,15 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V255 (2.28.4)
+- Inkoopfacturen: de **hele mailwisseling** gaat weer samen naar 01-Verwerkt bij afronden (alles blijft bij elkaar), met één uitzondering: de factuurmail van een ándere factuur die nog niet is afgerond blijft in Postvak IN. Terugzetten (mailcontrole, automatische controle, heropenen) zet de hele wisseling terug.
+
+## V254 (2.28.3)
+- Mailcontrole: verplaatste mails worden eerst gezocht op **factuurnummer** en daarna op het **onderwerp** van de factuurmail (zoeken in de hele mailbox, voorkeur voor dezelfde afzender met bijlage), pas daarna via de mailwisseling en de ontvangsttijd.
+
+## V253 (2.28.2)
+- Mailcontrole: verplaatste mails worden nu eerst via de mailwisseling (conversationId) gezocht, daarna op ontvangsttijd (±2 minuten) met dezelfde afzender. Bovenaan staat hoeveel er zijn teruggevonden.
+
 ## V252 (2.28.1)
 - Mailcontrole: mails die 'niet gevonden' werden zijn meestal met de hand verplaatst (Outlook geeft een verplaatste mail een nieuw id). WorkPortal zoekt ze nu op ontvangsttijd + afzender, werkt het id bij en toont ze in de juiste map. Bij de map 01-Verwerkt twee keuzes: **Als afgerond markeren** (alleen facturen die al in Komdex én SnelStart verwerkt zijn) of **Terug naar Postvak IN**.
 - De automatische controle (elk half uur) zet alleen mails van de laatste 60 dagen terug, zodat oude, al afgehandelde facturen niet terug in Postvak IN komen.

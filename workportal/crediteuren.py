@@ -1898,15 +1898,14 @@ def archive_mails(conn, iid, box, folder, back=False):
         # Niet blind de hele mailwisseling: sommige leveranciers (facturatiesystemen) zetten al hun mails in één
         # 'gesprek', en een betaalvraag in hetzelfde gesprek is nog niet afgehandeld. Daarom alleen: de factuurmail,
         # de mails die aan deze kaart gekoppeld zijn, en onze eigen (verzonden) mails in het gesprek.
-        own = box.lower()
-        other_cards = {(x["mail_id"] or "").split(":")[0] for x in conn.execute(
-            "SELECT mail_id FROM invoices WHERE id <> ? AND source = 'mail' AND mail_id IS NOT NULL", (iid,))}
+        # De hele mailwisseling gaat mee (alles blijft bij elkaar), behalve de factuurmail van een ándere kaart die nog
+        # níet is afgerond: die hoort nog in Postvak IN (bij terugzetten maakt dat niet uit: dan gaat alles terug).
+        open_cards = {(x["mail_id"] or "").split(":")[0] for x in conn.execute(
+            "SELECT mail_id FROM invoices WHERE id <> ? AND source = 'mail' AND mail_id IS NOT NULL AND IFNULL(is_reminder, 0) = 0"
+            " AND NOT (status IN ('snelstart', 'afgewezen') AND IFNULL(mail_archive, '') IN ('verplaatst', 'afgerond', 'bezig', 'laten'))", (iid,))}
         for c in convs:
             for m in graph_conversation(box, c, fields="id,parentFolderId,from,subject"):
-                frm = (((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower()
-                subj = m.get("subject") or ""
-                mine = frm == own and (f"[WP-F{iid}]" in subj or not re.search(r"\[WP-F\d+\]", subj))
-                if (mine or m["id"] in ids) and m["id"] not in other_cards:
+                if back or m["id"] in ids or m["id"] not in open_cards:
                     msgs[m["id"]] = m.get("parentFolderId")
         for mid in ids:   # bijv. een reactie die alleen via [WP-F] in het onderwerp gekoppeld is
             msgs.setdefault(mid, None)
@@ -2010,13 +2009,11 @@ def repair_archived(conn, box=None, max_age_days=60):
         gm = graph_message(box, mid, fields="id,parentFolderId")
         if not gm or gm.get("parentFolderId") != fid:
             continue
-        try:
-            nid = graph_move(box, mid, inbox)
-        except GraphError:
+        keep = conn.execute("SELECT mail_archive FROM invoices WHERE id = ?", (r["id"],)).fetchone()["mail_archive"]
+        k, err = archive_mails(conn, r["id"], box, folder, back=True)   # hele mailwisseling terug
+        if err:
             continue
-        if nid:
-            conn.execute("UPDATE invoices SET mail_id = ? WHERE id = ?", (nid + r["mail_id"][len(mid):], r["id"]))
-        conn.execute("UPDATE invoices SET mail_archive = NULL WHERE id = ? AND mail_archive = 'verplaatst'", (r["id"],))
+        conn.execute("UPDATE invoices SET mail_archive = ? WHERE id = ?", (None if keep == "verplaatst" else keep, r["id"]))
         log(conn, r["id"], f"Mail stond in '{folder}' terwijl de factuur nog niet door de boekhouder is afgerond (niet door WorkPortal verplaatst;"
                            f" mogelijk een regel in Outlook of met de hand): teruggezet naar Postvak IN")
         conn.commit()
@@ -2853,7 +2850,7 @@ def mail_locations(conn, box=None):
             except GraphError:
                 names[fid] = "?"
         return names[fid]
-    rows = conn.execute("SELECT id, supplier, invoice_no, status, mail_id, mail_from, mail_archive, source, received_at FROM invoices"
+    rows = conn.execute("SELECT id, supplier, invoice_no, status, mail_id, mail_from, mail_conv, mail_subject, mail_archive, source, received_at FROM invoices"
                         " WHERE IFNULL(is_reminder, 0) = 0 AND (status IN ('nieuw','erp','buiten','ss_eerst')"
                         " OR (status = 'snelstart' AND IFNULL(mail_archive, '') IN ('', 'gevraagd', 'mislukt')))"
                         " ORDER BY received_at").fetchall()
@@ -2867,22 +2864,54 @@ def mail_locations(conn, box=None):
     lost = [r for r in mails if not found.get(r["id"])]
 
     def relink(r):
-        rec = (r["received_at"] or "").replace("+00:00", "Z")[:20]
-        cands = []
-        try:
-            if len(rec) >= 19:
-                rec = rec[:19] + "Z"
-                cands = _gcall("GET", f"/users/{box}/messages", params={"$filter": f"receivedDateTime eq {rec}",
-                                                                        "$select": "id,parentFolderId,from,subject", "$top": "10"}).get("value") or []
-        except GraphError:
-            cands = []
+        """Eerst via de mailwisseling (conversationId), dan op ontvangsttijd (±2 min) met dezelfde afzender."""
         frm = (r["mail_from"] or "").lower()
-        hit = next((m for m in cands if (((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower() == frm), None) \
-            or (cands[0] if len(cands) == 1 else None)
-        return hit
+        def pick(cands):
+            same = [m for m in cands if (((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower() == frm]
+            att = [m for m in same if m.get("hasAttachments")] or same
+            if r["received_at"]:
+                rec = (r["received_at"] or "")[:19]
+                exact = [m for m in att if (m.get("receivedDateTime") or "")[:19] == rec]
+                if exact:
+                    return exact[0]
+            return att[0] if len(att) == 1 else None
+        # 1. zoeken op factuurnummer (onderwerp, tekst, bijlagenaam), anders op het onderwerp van de factuurmail
+        for term in [x for x in (r["invoice_no"], r["mail_subject"]) if x and len(x.strip()) >= 4]:
+            try:
+                q = '"' + re.sub(r'["\\]', " ", term.strip())[:120] + '"'
+                cands = _gcall("GET", f"/users/{box}/messages", params={"$search": q,
+                               "$select": "id,parentFolderId,from,receivedDateTime,hasAttachments,subject", "$top": "25"}).get("value") or []
+                same = [m for m in cands if (((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower() == frm]
+                pool = [m for m in (same or cands) if m.get("hasAttachments")] or (same or cands)
+                rec = (r["received_at"] or "")[:19]
+                exact = [m for m in pool if rec and (m.get("receivedDateTime") or "")[:19] == rec]
+                if exact or len(pool) == 1 or (same and pool):
+                    return (exact or pool)[0]
+            except GraphError:
+                pass
+        if r["mail_conv"]:
+            try:
+                esc = r["mail_conv"].replace("'", "''")
+                hit = pick(_gcall("GET", f"/users/{box}/messages", params={"$filter": f"conversationId eq '{esc}'",
+                           "$select": "id,parentFolderId,from,receivedDateTime,hasAttachments", "$top": "50"}).get("value") or [])
+                if hit:
+                    return hit
+            except GraphError:
+                pass
+        rec = (r["received_at"] or "")[:19]
+        if len(rec) == 19:
+            try:
+                t0 = datetime.strptime(rec, "%Y-%m-%dT%H:%M:%S")
+                lo, hi = (t0 - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ"), (t0 + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                return pick(_gcall("GET", f"/users/{box}/messages", params={"$filter": f"receivedDateTime ge {lo} and receivedDateTime le {hi}",
+                            "$select": "id,parentFolderId,from,receivedDateTime,hasAttachments", "$top": "25"}).get("value") or [])
+            except (GraphError, ValueError):
+                return None
+        return None
     if lost:
         with ThreadPoolExecutor(max_workers=8) as ex:
             hits = list(ex.map(relink, lost))
+        g._relinked = (sum(1 for h in hits if h), len(lost))
         for r, hit in zip(lost, hits):
             if hit:
                 old = r["mail_id"].split(":")[0]
@@ -2932,14 +2961,20 @@ def mail_check():
             if not r or not r["mail_id"]:
                 continue
             mid = r["mail_id"].split(":")[0]
-            try:
-                nid = graph_move(box, mid, inbox)
-            except GraphError:
-                continue
-            if nid:
-                conn.execute("UPDATE invoices SET mail_id = ? WHERE id = ?", (nid + r["mail_id"][len(mid):], iid))
+            folder_from = request.form.get("map") or ""
+            if folder_from == _archive_folder(conn):   # hele mailwisseling terug, zodat alles bij elkaar blijft
+                k, err = archive_mails(conn, iid, box, folder_from, back=True)
+                if err:
+                    continue
+            else:
+                try:
+                    nid = graph_move(box, mid, inbox)
+                except GraphError:
+                    continue
+                if nid:
+                    conn.execute("UPDATE invoices SET mail_id = ? WHERE id = ?", (nid + r["mail_id"][len(mid):], iid))
             conn.execute("UPDATE invoices SET mail_archive = NULL WHERE id = ? AND mail_archive = 'verplaatst'", (iid,))
-            log(conn, iid, "Mail teruggezet naar Postvak IN (mailcontrole)", g.user["id"])
+            log(conn, iid, "Mail(wisseling) teruggezet naar Postvak IN (mailcontrole)", g.user["id"])
             conn.commit()
             n += 1
         flash(f"{n} mail{'s' if n != 1 else ''} teruggezet naar Postvak IN.", "ok")
@@ -2956,6 +2991,9 @@ def mail_check():
         inbox_name = _gcall("GET", f"/users/{box}/mailFolders/inbox", params={"$select": "displayName"}).get("displayName")
     except Exception:  # noqa: BLE001
         pass
+    rl = getattr(g, "_relinked", None)
+    if rl:
+        flash(f"{rl[0]} van de {rl[1]} mails met een verouderde koppeling (verplaatst in Outlook) zijn teruggevonden en opnieuw gekoppeld.", "ok" if rl[0] else "error")
     total = sum(len(v) for v in groups.values())
     order = sorted(groups.items(), key=lambda kv: (kv[0] != inbox_name, -len(kv[1])))
     return render_template("crediteuren/mailcontrole.html", groups=order, total=total, inbox_name=inbox_name, box=box, STATUS=STATUS,
