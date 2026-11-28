@@ -7,11 +7,14 @@
 {% for name, rows in groups %}
 <section class="card">
   {% set movable = name != inbox_name and not name.startswith('Geen mail') and not name.startswith('Niet gevonden') %}
-  <form method="post" data-no-draft{% if movable %} data-confirm="{{ rows|length }} mail(s) uit '{{ name }}' terug naar {{ inbox_name or 'Postvak IN' }}?"{% endif %}>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <form method="post" data-no-draft>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="map" value="{{ name }}">
   <div class="card-head"><h2>{{ name }} <span class="muted small">({{ rows|length }})</span></h2>
     {% if name == inbox_name %}<span class="small muted">goed: hier horen ze tot de boekhouder afrondt</span>
-    {% elif movable %}<button class="btn sm primary">{{ icon('refresh') }}Alle terug naar {{ inbox_name or 'Postvak IN' }}</button>{% endif %}</div>
+    {% elif movable %}<div class="actions" style="margin:0">
+      {% if name == done_folder %}<button class="btn sm primary" name="action" value="afronden" data-confirm="De aangevinkte facturen staan al in '{{ name }}': als afgerond markeren (alleen die al in Komdex én SnelStart verwerkt zijn)?">{{ icon('check') }}Als afgerond markeren</button>{% endif %}
+      <button class="btn sm{{ '' if name == done_folder else ' primary' }}" name="action" value="terug" data-confirm="De aangevinkte mails uit '{{ name }}' terug naar {{ inbox_name or 'Postvak IN' }}?">{{ icon('refresh') }}Terug naar {{ inbox_name or 'Postvak IN' }}</button></div>{% endif %}</div>
+  {% if name == done_folder %}<p class="small muted" style="margin:0 0 8px">Deze mails staan al in de Verwerkt-map, terwijl de factuur in WorkPortal nog niet is afgerond. Zijn ze al afgehandeld: <b>Als afgerond markeren</b>. Moet de boekhouder ze nog afronden: <b>Terug naar {{ inbox_name or 'Postvak IN' }}</b>.</p>{% endif %}
   <details{% if name != inbox_name %} open{% endif %}><summary class="small">Facturen tonen</summary>
   <table class="table"><tbody>
   {% for r in rows %}<tr>{% if movable %}<td style="width:28px"><input type="checkbox" name="iid" value="{{ r.id }}" checked aria-label="Terugzetten"></td>{% endif %}

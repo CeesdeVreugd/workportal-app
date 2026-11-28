@@ -1986,7 +1986,7 @@ def _archive_folder(conn):
     return (_setting(conn, "cred_done_folder", DONE_FOLDER) or DONE_FOLDER).strip() or DONE_FOLDER
 
 
-def repair_archived(conn, box=None):
+def repair_archived(conn, box=None, max_age_days=60):
     """Eenmalig/op verzoek: factuurmails van kaarten die NIET zijn afgerond maar wel in de Verwerkt-map staan
     (bijv. meegenomen omdat ze in hetzelfde mailgesprek zaten) terug naar Postvak IN. Geeft het aantal."""
     from .mail import graph_configured, graph_message, graph_folder_id, graph_move, graph_wellknown_id, GraphError
@@ -2003,7 +2003,8 @@ def repair_archived(conn, box=None):
         return 0
     n = 0
     rows = conn.execute("SELECT id, mail_id FROM invoices WHERE source = 'mail' AND mail_id IS NOT NULL AND IFNULL(is_reminder, 0) = 0"
-                        " AND NOT (status IN ('snelstart', 'afgewezen') AND IFNULL(mail_archive, '') IN ('verplaatst', 'afgerond', 'bezig'))").fetchall()
+                        " AND NOT (status IN ('snelstart', 'afgewezen') AND IFNULL(mail_archive, '') IN ('verplaatst', 'afgerond', 'bezig'))"
+                        " AND received_at >= ?", ((now_utc() - timedelta(days=max_age_days)).strftime("%Y-%m-%d"),)).fetchall()
     for r in rows:
         mid = r["mail_id"].split(":")[0]
         gm = graph_message(box, mid, fields="id,parentFolderId")
@@ -2852,7 +2853,7 @@ def mail_locations(conn, box=None):
             except GraphError:
                 names[fid] = "?"
         return names[fid]
-    rows = conn.execute("SELECT id, supplier, invoice_no, status, mail_id, mail_archive, source, received_at FROM invoices"
+    rows = conn.execute("SELECT id, supplier, invoice_no, status, mail_id, mail_from, mail_archive, source, received_at FROM invoices"
                         " WHERE IFNULL(is_reminder, 0) = 0 AND (status IN ('nieuw','erp','buiten','ss_eerst')"
                         " OR (status = 'snelstart' AND IFNULL(mail_archive, '') IN ('', 'gevraagd', 'mislukt')))"
                         " ORDER BY received_at").fetchall()
@@ -2861,6 +2862,33 @@ def mail_locations(conn, box=None):
     with ThreadPoolExecutor(max_workers=8) as ex:   # parallel: honderden mails binnen een paar seconden
         found = dict(zip([r["id"] for r in mails],
                          ex.map(lambda r: (graph_message(box, r["mail_id"].split(":")[0], fields="id,parentFolderId") or {}).get("parentFolderId"), mails)))
+    # niet gevonden op het bewaarde id: de mail is verplaatst (in Outlook krijgt een verplaatste mail een nieuw id).
+    # Zoeken op ontvangsttijd + afzender (of de mailwisseling) en het id bijwerken.
+    lost = [r for r in mails if not found.get(r["id"])]
+
+    def relink(r):
+        rec = (r["received_at"] or "").replace("+00:00", "Z")[:20]
+        cands = []
+        try:
+            if len(rec) >= 19:
+                rec = rec[:19] + "Z"
+                cands = _gcall("GET", f"/users/{box}/messages", params={"$filter": f"receivedDateTime eq {rec}",
+                                                                        "$select": "id,parentFolderId,from,subject", "$top": "10"}).get("value") or []
+        except GraphError:
+            cands = []
+        frm = (r["mail_from"] or "").lower()
+        hit = next((m for m in cands if (((m.get("from") or {}).get("emailAddress") or {}).get("address") or "").lower() == frm), None) \
+            or (cands[0] if len(cands) == 1 else None)
+        return hit
+    if lost:
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            hits = list(ex.map(relink, lost))
+        for r, hit in zip(lost, hits):
+            if hit:
+                old = r["mail_id"].split(":")[0]
+                conn.execute("UPDATE invoices SET mail_id = ? WHERE id = ?", (hit["id"] + r["mail_id"][len(old):], r["id"]))
+                found[r["id"]] = hit.get("parentFolderId")
+        conn.commit()
     out = {}
     for r in rows:
         if r["source"] != "mail" or not r["mail_id"]:
@@ -2881,6 +2909,19 @@ def mail_check():
         flash("De mailbox is niet gekoppeld.", "error")
         return redirect(url_for("crediteuren.index"))
     box = _setting(conn, "cred_mailbox", DEFAULT_MAILBOX)
+    if request.method == "POST" and request.form.get("action") == "afronden":
+        ids = [int(x) for x in request.form.getlist("iid") if x.isdigit()]
+        n = 0
+        for iid in ids[:500]:
+            r = conn.execute("SELECT id, status FROM invoices WHERE id = ?", (iid,)).fetchone()
+            if not r or r["status"] != "snelstart":
+                continue   # alleen wat al in Komdex en SnelStart verwerkt is
+            conn.execute("UPDATE invoices SET mail_archive = 'verplaatst' WHERE id = ?", (iid,))
+            log(conn, iid, f"Afgerond (mailcontrole): de mail stond al in '{request.form.get('map') or 'de Verwerkt-map'}'", g.user["id"])
+            n += 1
+        conn.commit()
+        flash(f"{n} factu{'ren' if n != 1 else 'ur'} afgerond." + (" Facturen die nog niet in Komdex én SnelStart verwerkt zijn, zijn overgeslagen." if n < len(ids) else ""), "ok")
+        return redirect(url_for("crediteuren.mail_check"))
     if request.method == "POST":
         from .mail import graph_move, graph_wellknown_id, GraphError
         inbox = graph_wellknown_id(box, "inbox")
@@ -2917,4 +2958,5 @@ def mail_check():
         pass
     total = sum(len(v) for v in groups.values())
     order = sorted(groups.items(), key=lambda kv: (kv[0] != inbox_name, -len(kv[1])))
-    return render_template("crediteuren/mailcontrole.html", groups=order, total=total, inbox_name=inbox_name, box=box, STATUS=STATUS)
+    return render_template("crediteuren/mailcontrole.html", groups=order, total=total, inbox_name=inbox_name, box=box, STATUS=STATUS,
+                           done_folder=_archive_folder(conn))
