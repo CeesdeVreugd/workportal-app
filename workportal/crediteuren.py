@@ -1570,12 +1570,19 @@ def detail(iid):
     changed_msg = (request.args.get("gewijzigd") or "")[:120]
     if changed_msg:
         lane = request.args.get("baan")
+        if lane == "afronden":
+            # na definitief afronden: de volgende factuur die de boekhouder nog moet afronden (niet geblokkeerd door een vraag)
+            next_inv = query(f"SELECT id, supplier, invoice_no, status FROM invoices i WHERE id <> ? AND question_to IS NULL{FLOW_OK}"
+                             f" AND {SQL_FINISH} ORDER BY received_at, id LIMIT 1", [iid], one=True)
         want = {"komdex": ("nieuw", "ss_eerst"), "snelstart": ("nieuw", "erp", "buiten")}.get(lane, OPEN)
-        next_inv = query(f"SELECT id, supplier, invoice_no, status FROM invoices WHERE id <> ? AND question_to IS NULL{FLOW_OK}"
-                         f" AND status IN ({','.join('?' * len(want))}) ORDER BY received_at, id LIMIT 1", [iid, *want], one=True) \
+        next_inv = next_inv if lane == "afronden" else \
+            query(f"SELECT id, supplier, invoice_no, status FROM invoices WHERE id <> ? AND question_to IS NULL{FLOW_OK}"
+                  f" AND status IN ({','.join('?' * len(want))}) ORDER BY received_at, id LIMIT 1", [iid, *want], one=True) \
             or query(f"SELECT id, supplier, invoice_no, status FROM invoices WHERE id <> ? AND question_to IS NULL{FLOW_OK}"
                      f" AND status IN ({','.join('?' * len(OPEN))}) ORDER BY received_at, id LIMIT 1", [iid, *OPEN], one=True)
     back = safe_path(request.args.get("terug"), url_for("crediteuren.index"))
+    if changed_msg and request.args.get("baan") == "afronden":
+        back = url_for("crediteuren.index", filter="afronden")
     attachments = query("SELECT * FROM files WHERE entity = 'invoice' AND entity_id = ? AND kind = 'attachment' ORDER BY id", (iid,))
     import json
     rel = query("SELECT email FROM customers WHERE id = ?", (r["supplier_id"],), one=True) if r["supplier_id"] else None
@@ -2372,6 +2379,7 @@ def mail_archive(iid):
     conn = get_db()
     folder = _archive_folder(conn)
     why = _blocked(r, finishing=True) if request.form.get("afronden") == "1" else None
+    done = None
     if why:
         flash(why, "error")
     elif r["status"] == "snelstart" and _may_archive(conn) and request.form.get("afronden") == "1":
@@ -2379,18 +2387,23 @@ def mail_archive(iid):
             conn.execute("UPDATE invoices SET mail_archive = 'afgerond' WHERE id = ?", (iid,))
             log(conn, iid, "Afgerond door de boekhouder", g.user["id"])
             conn.commit()
-            flash("Factuur afgerond.", "ok")
+            done = "Factuur afgerond"
         elif request.form.get("verplaatsen") == "1":
             conn.execute("UPDATE invoices SET mail_archive = 'bezig' WHERE id = ?", (iid,))
             log(conn, iid, f"Afgerond door de boekhouder; mail naar map '{folder}'", g.user["id"])
             conn.commit()
             _archive_bg(iid)
-            flash(f"Factuur afgerond. De mail wordt naar de map '{folder}' verplaatst.", "ok")
+            done = f"Factuur afgerond, mail gaat naar {folder}"
         else:
             conn.execute("UPDATE invoices SET mail_archive = 'laten' WHERE id = ?", (iid,))
             log(conn, iid, "Afgerond door de boekhouder; mail blijft in het postvak", g.user["id"])
             conn.commit()
-            flash("Factuur afgerond.", "ok")
+            done = "Factuur afgerond"
+    if done and not request.form.get("naar"):
+        # venster met de drie keuzes: volgende af te ronden factuur, op de kaart blijven of naar het overzicht
+        return redirect(url_for("crediteuren.detail", iid=iid, gewijzigd=done, baan="afronden"))
+    if done:
+        flash(done + ".", "ok")
     nxt = safe_path(request.form.get("naar"), url_for("crediteuren.detail", iid=iid))
     return redirect(nxt)
 

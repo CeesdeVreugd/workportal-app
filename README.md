@@ -1020,6 +1020,9 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V256 (2.28.5)
+- Inkoopfacturen: na **Definitief afronden** door de boekhouder komt hetzelfde venster als bij een status geven, met drie keuzes: door naar de volgende af te ronden factuur, op de kaart blijven, of terug naar het overzicht met af te ronden facturen.
+
 ## V255 (2.28.4)
 - Inkoopfacturen: de **hele mailwisseling** gaat weer samen naar 01-Verwerkt bij afronden (alles blijft bij elkaar), met één uitzondering: de factuurmail van een ándere factuur die nog niet is afgerond blijft in Postvak IN. Terugzetten (mailcontrole, automatische controle, heropenen) zet de hele wisseling terug.
 

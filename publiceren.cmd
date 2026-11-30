@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V255: hele mailwisseling samen verplaatsen"
+set "OMSCHRIJVING=WorkPortal V256: venster met 3 keuzes na definitief afronden inkoopfactuur"
 
 echo.
 echo ============================================

@@ -336,9 +336,9 @@
   {% set nurl = url_for('crediteuren.detail', iid=next_inv.id, terug=back) %}
   {% set nsmall %}<small>{{ next_inv.supplier or 'Onbekende leverancier' }}{{ ' · ' ~ next_inv.invoice_no if next_inv.invoice_no }} · {{ STATUS.get(next_inv.status, next_inv.status) }}</small>{% endset %}
   {% if ask_arch %}<button class="btn primary cdd-next" name="naar" value="{{ nurl }}">Door naar volgende factuur →{{ nsmall }}</button>
-  {% else %}<a class="btn primary cdd-next" href="{{ nurl }}">Door naar volgende factuur →{{ nsmall }}</a>{% endif %}
+  {% else %}<a class="btn primary cdd-next" href="{{ nurl }}">{{ 'Door naar volgende af te ronden factuur' if next_lane == 'afronden' else 'Door naar volgende factuur' }} →{{ nsmall }}</a>{% endif %}
   {% else %}
-  <p class="cdd-none">Er staan geen andere openstaande facturen{{ ' voor deze stap' if next_lane }} meer klaar. 🎉</p>
+  <p class="cdd-none">{% if next_lane == 'afronden' %}Er staan geen andere facturen meer klaar om af te ronden. 🎉{% else %}Er staan geen andere openstaande facturen{{ ' voor deze stap' if next_lane }} meer klaar. 🎉{% endif %}</p>
   {% endif %}
   <div class="cdd-row">
     {% if ask_arch %}
@@ -346,7 +346,7 @@
     <button class="btn ghost" name="naar" value="{{ back }}">Naar het overzicht</button>
     {% else %}
     <button type="button" class="btn" onclick="document.getElementById('donedlg').close()">Op deze kaart blijven</button>
-    <a class="btn ghost" href="{{ back }}">Naar het overzicht</a>
+    <a class="btn ghost" href="{{ back }}">{{ 'Terug naar af te ronden facturen' if next_lane == 'afronden' else 'Naar het overzicht' }}</a>
     {% endif %}
   </div>
   {% if ask_arch %}</form>{% endif %}
