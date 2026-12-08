@@ -10,7 +10,7 @@
     {% if not configured %}
     <div class="alertbox"><b>Printix is nog niet gekoppeld.</b> Zet in Portainer bij de stack <code>PRINTIX_TENANT_ID</code>, <code>PRINTIX_CLIENT_ID</code> en <code>PRINTIX_CLIENT_SECRET</code> en deploy opnieuw.</div>
     {% else %}
-    {% if error %}<div class="alertbox">{{ error }}</div>{% endif %}
+    {% if error %}<div class="alertbox"><b>Printerlijst ophalen bij Printix lukt niet.</b> {{ error }} <a href="{{ url_for('beheer.printen', vernieuwen=1) }}">Opnieuw proberen</a></div>{% endif %}
     <form method="post" class="form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="f full">Standaardprinter (A4)<select name="printer">

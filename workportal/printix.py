@@ -20,6 +20,7 @@ API = "https://api.printix.net/cloudprint"
 _token = {"value": None, "exp": 0}
 _lock = threading.Lock()
 
+TIMEOUT = (5, 20)   # (verbinden, antwoord) in seconden: liever een duidelijke fout dan een pagina die blijft hangen
 DEFAULTS = {"printix_auto_orderbon": "0", "printix_copies": "1", "printix_duplex": "NONE", "printix_color": "0"}
 
 
@@ -63,8 +64,11 @@ def token():
     with _lock:
         if _token["value"] and time.time() < _token["exp"] - 60:
             return _token["value"]
-        r = requests.post(AUTH_URL, data={"grant_type": "client_credentials", "client_id": os.environ.get("PRINTIX_CLIENT_ID", ""),
-                                          "client_secret": os.environ.get("PRINTIX_CLIENT_SECRET", "")}, timeout=30)
+        try:
+            r = requests.post(AUTH_URL, data={"grant_type": "client_credentials", "client_id": os.environ.get("PRINTIX_CLIENT_ID", ""),
+                                              "client_secret": os.environ.get("PRINTIX_CLIENT_SECRET", "")}, timeout=TIMEOUT)
+        except requests.RequestException as exc:
+            raise PrintixError(_unreachable(exc)) from exc
         if r.status_code >= 400:
             raise PrintixError(f"Aanmelden bij Printix mislukt ({r.status_code}). Controleer de API-gegevens.")
         js = r.json()
@@ -72,10 +76,20 @@ def token():
         return _token["value"]
 
 
+def _unreachable(exc):
+    if isinstance(exc, requests.Timeout):
+        return "Printix reageert niet (geen antwoord binnen 20 seconden). Probeer het over een paar minuten opnieuw."
+    return f"Printix is niet bereikbaar vanaf de server ({type(exc).__name__}). Probeer het over een paar minuten opnieuw."
+
+
 def _api(method, url, **kw):
     headers = kw.pop("headers", {})
     headers["Authorization"] = f"Bearer {token()}"
-    r = requests.request(method, url if url.startswith("http") else API + url, headers=headers, timeout=kw.pop("timeout", 60), **kw)
+    try:
+        r = requests.request(method, url if url.startswith("http") else API + url, headers=headers,
+                             timeout=kw.pop("timeout", TIMEOUT), **kw)
+    except requests.RequestException as exc:
+        raise PrintixError(_unreachable(exc)) from exc
     if r.status_code == 429:
         raise PrintixError("Printix: te veel verzoeken, probeer het over een minuut opnieuw.")
     if r.status_code >= 400:
@@ -114,15 +128,29 @@ def list_printers():
     return out
 
 
-_CACHE = {"at": 0, "list": None}
+_CACHE = {"at": 0, "list": None, "fail_at": 0, "fail": None}
+FAIL_PAUSE = 120   # na een mislukte poging 2 minuten niet opnieuw proberen (anders wacht elke pagina op de time-out)
 
 
 def cached_printers(max_age=600):
-    """Printerlijst uit Printix, 10 minuten bewaard (zodat het afdrukvenster snel opent)."""
+    """Printerlijst uit Printix, 10 minuten bewaard (zodat het afdrukvenster snel opent).
+    Lukt het ophalen niet, dan meteen dezelfde fout zolang de pauze loopt; een oude lijst blijft bruikbaar."""
     import time as _time
-    if _CACHE["list"] is None or _time.time() - _CACHE["at"] > max_age:
+    now = _time.time()
+    if _CACHE["list"] is not None and now - _CACHE["at"] <= max_age:
+        return _CACHE["list"]
+    if _CACHE["fail"] and now - _CACHE["fail_at"] < FAIL_PAUSE:
+        if _CACHE["list"] is not None:
+            return _CACHE["list"]
+        raise PrintixError(_CACHE["fail"])
+    try:
         _CACHE["list"] = list_printers()
-        _CACHE["at"] = _time.time()
+    except (PrintixError, requests.RequestException, KeyError, ValueError) as exc:
+        _CACHE["fail"], _CACHE["fail_at"] = str(exc), now
+        if _CACHE["list"] is not None:
+            return _CACHE["list"]
+        raise
+    _CACHE["at"], _CACHE["fail"] = now, None
     return _CACHE["list"]
 
 
@@ -173,7 +201,10 @@ def print_pdf(pr, data, title, opts=None):
     up = links[0]
     hdrs = dict(up.get("headers") or {})
     hdrs.setdefault("Content-Type", "application/pdf")
-    r = requests.put(up["url"], data=data, headers=hdrs, timeout=120)
+    try:
+        r = requests.put(up["url"], data=data, headers=hdrs, timeout=(5, 120))
+    except requests.RequestException as exc:
+        raise PrintixError(_unreachable(exc)) from exc
     if r.status_code not in (200, 201):
         raise PrintixError(f"Uploaden naar Printix mislukt ({r.status_code}).")
     done = ((js.get("_links") or {}).get("uploadCompleted") or {}).get("href") \

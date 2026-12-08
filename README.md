@@ -1020,6 +1020,10 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V257 (2.28.6)
+- Printen: elke aanroep naar Printix heeft nu een time-out (5 s verbinden, 20 s antwoord). Reageert Printix niet, dan opent Beheer > Printen toch, met de foutmelding en een knop Opnieuw proberen; het afdrukvenster valt terug op de standaardprinter.
+- Na een mislukte poging wordt Printix 2 minuten niet opnieuw geprobeerd, zodat niet elke pagina op de time-out wacht.
+
 ## V256 (2.28.5)
 - Inkoopfacturen: na **Definitief afronden** door de boekhouder komt hetzelfde venster als bij een status geven, met drie keuzes: door naar de volgende af te ronden factuur, op de kaart blijven, of terug naar het overzicht met af te ronden facturen.
 

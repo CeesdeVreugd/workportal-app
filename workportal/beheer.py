@@ -525,7 +525,9 @@ def printen():
     printers, error = [], None
     if printix.configured():
         try:
-            printers = printix.list_printers()
+            if request.args.get("vernieuwen"):
+                printix._CACHE.update(list=None, fail=None)
+            printers = printix.cached_printers(max_age=60)
         except (printix.PrintixError, requests.RequestException, KeyError, ValueError) as exc:
             error = str(exc)
     recent = query("SELECT id, number, printed_at, print_note FROM order_inbox WHERE print_note IS NOT NULL"
