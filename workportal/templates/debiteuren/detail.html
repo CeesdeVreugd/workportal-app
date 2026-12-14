@@ -103,6 +103,13 @@
   {% else %}<div class="prose" style="white-space:pre-line">{{ s.note or '–' }}</div>{% endif %}
 </section>
 
+<section class="card" id="logboek">
+  <div class="card-head"><h2>Logboek</h2><span class="small muted">nieuwste bovenaan</span></div>
+  <div class="cred-log">
+    {% for l in log %}<span class="small muted nowrap">{{ l.at|dt('%d-%m-%y %H:%M') }}</span><span>{{ l.text }}{% if l.who %} · <span class="muted">{{ l.who }}</span>{% endif %}</span>{% else %}<span class="muted">Nog niets vastgelegd.</span>{% endfor %}
+  </div>
+</section>
+
   </div>
 </div>
 {% endblock %}

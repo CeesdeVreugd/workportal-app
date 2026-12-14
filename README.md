@@ -1020,6 +1020,14 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V259 (2.28.8)
+- Verkoopfacturen: elke factuur heeft een **Logboek** (onderaan de factuurkaart), dat ook na verzenden en betalen blijft staan: PDF ontvangen uit het DigiDossier, mail klaargezet (wat er is aangepast), bijlagen, klaargezet en ter goedkeuring aangeboden (door wie), goedgekeurd/teruggestuurd/ingetrokken (door wie), verzonden (aan wie), opgeslagen in SharePoint, herinneringen/aanmaningen, uitstel, betaald (Excel, SnelStart of handmatig).
+- Migratie 60: tabel sales_invoice_log; de bestaande verzendhistorie wordt overgenomen.
+
+## V258 (2.28.7)
+- Printen: geeft Printix 401 (INVALID_TOKEN, de bewaarde sleutel is ingetrokken), dan meldt WorkPortal zich direct opnieuw aan en probeert het nog een keer.
+- Geeft de aanmeldserver van Printix 502/503/504, dan nog twee keer proberen; lukt het niet, dan een duidelijke melding dat de storing bij Printix ligt.
+
 ## V257 (2.28.6)
 - Printen: elke aanroep naar Printix heeft nu een time-out (5 s verbinden, 20 s antwoord). Reageert Printix niet, dan opent Beheer > Printen toch, met de foutmelding en een knop Opnieuw proberen; het afdrukvenster valt terug op de standaardprinter.
 - Na een mislukte poging wordt Printix 2 minuten niet opnieuw geprobeerd, zodat niet elke pagina op de time-out wacht.

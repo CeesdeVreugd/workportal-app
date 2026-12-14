@@ -60,17 +60,27 @@ def _tenant():
     return os.environ.get("PRINTIX_TENANT_ID", "")
 
 
-def token():
+def token(fresh=False):
     with _lock:
+        if fresh:
+            _token["value"] = None
         if _token["value"] and time.time() < _token["exp"] - 60:
             return _token["value"]
-        try:
-            r = requests.post(AUTH_URL, data={"grant_type": "client_credentials", "client_id": os.environ.get("PRINTIX_CLIENT_ID", ""),
-                                              "client_secret": os.environ.get("PRINTIX_CLIENT_SECRET", "")}, timeout=TIMEOUT)
-        except requests.RequestException as exc:
-            raise PrintixError(_unreachable(exc)) from exc
+        r = None
+        for attempt in range(3):   # bij een tijdelijke storing van Printix (502/503/504) nog twee keer proberen
+            try:
+                r = requests.post(AUTH_URL, data={"grant_type": "client_credentials", "client_id": os.environ.get("PRINTIX_CLIENT_ID", ""),
+                                                  "client_secret": os.environ.get("PRINTIX_CLIENT_SECRET", "")}, timeout=TIMEOUT)
+            except requests.RequestException as exc:   # geen antwoord: niet nog eens 20 seconden laten wachten
+                raise PrintixError(_unreachable(exc)) from exc
+            if r.status_code in (502, 503, 504) and attempt < 2:
+                time.sleep(2)
+                continue
+            break
+        if r.status_code in (502, 503, 504):
+            raise PrintixError(f"De aanmeldserver van Printix heeft een storing ({r.status_code}). Dit ligt bij Printix; probeer het later opnieuw.")
         if r.status_code >= 400:
-            raise PrintixError(f"Aanmelden bij Printix mislukt ({r.status_code}). Controleer de API-gegevens.")
+            raise PrintixError(f"Aanmelden bij Printix mislukt ({r.status_code}). Controleer de API-gegevens (client ID en secret in Portainer).")
         js = r.json()
         _token["value"], _token["exp"] = js["access_token"], time.time() + int(js.get("expires_in") or 3600)
         return _token["value"]
@@ -84,12 +94,15 @@ def _unreachable(exc):
 
 def _api(method, url, **kw):
     headers = kw.pop("headers", {})
-    headers["Authorization"] = f"Bearer {token()}"
-    try:
-        r = requests.request(method, url if url.startswith("http") else API + url, headers=headers,
-                             timeout=kw.pop("timeout", TIMEOUT), **kw)
-    except requests.RequestException as exc:
-        raise PrintixError(_unreachable(exc)) from exc
+    timeout = kw.pop("timeout", TIMEOUT)
+    for attempt in range(2):
+        headers["Authorization"] = f"Bearer {token(fresh=attempt > 0)}"
+        try:
+            r = requests.request(method, url if url.startswith("http") else API + url, headers=headers, timeout=timeout, **kw)
+        except requests.RequestException as exc:
+            raise PrintixError(_unreachable(exc)) from exc
+        if r.status_code != 401:
+            break   # 401 (bijv. INVALID_TOKEN): Printix heeft de bewaarde sleutel ingetrokken; één keer opnieuw aanmelden
     if r.status_code == 429:
         raise PrintixError("Printix: te veel verzoeken, probeer het over een minuut opnieuw.")
     if r.status_code >= 400:

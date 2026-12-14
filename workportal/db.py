@@ -1033,6 +1033,23 @@ MIGRATIONS = [
     ALTER TABLE sales_invoices ADD COLUMN sp_web_url TEXT;
     ALTER TABLE sales_invoices ADD COLUMN sp_error TEXT;
     """,
+    # 60 - verkoopfacturen: logboek per factuur (klaarzetten, goedkeuren, verzenden, betaald, herinneringen); oude verzendhistorie overgenomen
+    """
+    CREATE TABLE sales_invoice_log (
+        id INTEGER PRIMARY KEY,
+        sales_invoice_id INTEGER NOT NULL,
+        user_id INTEGER,
+        who TEXT,
+        action TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_sales_invoice_log ON sales_invoice_log(sales_invoice_id, created_at);
+    INSERT INTO sales_invoice_log (sales_invoice_id, who, action, created_at)
+        SELECT s.id, json_extract(j.value, '$.who'), json_extract(j.value, '$.text'), json_extract(j.value, '$.at')
+        FROM sales_invoices s, json_each(s.send_log) j
+        WHERE s.send_log IS NOT NULL AND json_valid(s.send_log) AND json_extract(j.value, '$.text') IS NOT NULL
+        ORDER BY s.id, j.key;
+    """,
 ]
 
 

@@ -206,6 +206,9 @@ def apply_rows(conn, rows, source):
                          (r["number"], cid, r["debtor_no"], r["customer_name"], r["invoice_date"], r["due_date"], r["amount"],
                           r["paid"], r["open_amount"], source, now, now))
     for n in pv["closing"]:
+        for r0 in conn.execute("SELECT id FROM sales_invoices WHERE number = ? AND status <> 'betaald'", (n,)).fetchall():
+            _send_log(conn, r0["id"], "Betaald (staat niet meer bij de openstaande posten uit " + ("SnelStart" if source == "snelstart" else "de Excel") + ")",
+                      g.user["id"] if getattr(g, "user", None) else None)
         conn.execute("UPDATE sales_invoices SET status = 'betaald', open_amount = 0, paid = COALESCE(amount, paid), status_source = ?,"
                      " status_at = ?, paid_at = ?, updated_at = ? WHERE number = ?", (source, now, now, now, n))
     conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('deb_last_update', ?)", (f"{now}|{source}",))
@@ -536,6 +539,8 @@ def _pdf(js):
     old = inv["pdf_file_id"]
     fid = save_bytes("sales_invoice", inv["id"], data, fname, kind="factuur", mime="application/pdf")
     conn.execute("UPDATE sales_invoices SET pdf_file_id = ?, pdf_sig = ? WHERE id = ?", (fid, sig, inv["id"]))
+    _send_log(conn, inv["id"], "Factuur-PDF " + ("opnieuw " if old else "") + "ontvangen uit het DigiDossier"
+              + (f" (bedrag € {info['amount']:.2f})".replace(".", ",") if isinstance(info.get("amount"), (int, float)) else ""))
     apply_info(conn, inv, info)
     conn.commit()
     if old and old != fid:
@@ -726,7 +731,7 @@ def detail(sid):
         proj = None
     letters = _letters_for_invoice(sid)
     cust = query("SELECT invoice_email FROM customers WHERE id = ?", (s["customer_id"],), one=True) if s["customer_id"] else None
-    return render_template("debiteuren/detail.html", s=s, letters=letters, LEVELS=LEVELS, cust=cust, today=_today().isoformat(), proj=proj, others=others, days=days, STATUS_LABEL=STATUS_LABEL,
+    return render_template("debiteuren/detail.html", s=s, letters=letters, log=invoice_log(sid), LEVELS=LEVELS, cust=cust, today=_today().isoformat(), proj=proj, others=others, days=days, STATUS_LABEL=STATUS_LABEL,
                            info=json.loads(s["pdf_json"]) if s["pdf_json"] else {})
 
 
@@ -1192,6 +1197,7 @@ def send_letter(conn, lid):
         if o is not None and o <= 0.004:
             conn.execute("UPDATE sales_invoices SET status = 'betaald', open_amount = 0, paid_at = ?, status_source = 'snelstart', status_at = ? WHERE id = ?",
                          (now, now, inv["id"]))
+            _send_log(conn, inv["id"], "Betaald volgens SnelStart (gecontroleerd vóór de herinnering)", g.user["id"])
             paid.append(inv["number"])
             invs.remove(inv)
     if not invs:
@@ -1541,9 +1547,9 @@ def mark_paid(sid):
     execute("UPDATE sales_invoices SET status = 'betaald', open_amount = 0, paid = COALESCE(amount, paid), paid_at = ?,"
             " status_source = 'handmatig', status_at = ? WHERE id = ?", (now, now, sid))
     conn = get_db()
+    _send_log(conn, sid, "Handmatig op betaald gezet", g.user["id"])
     cleanup(conn)
     conn.commit()
-    audit("handmatig op betaald", "sales_invoice", sid, inv["number"])
     flash(f"Factuur {inv['number']} staat op betaald. Staat hij bij de volgende import nog open in SnelStart, dan gaat hij weer op open.", "ok")
     return redirect(url_for("debiteuren.detail", sid=sid))
 
@@ -1913,14 +1919,48 @@ def approvers(conn=None):
 
 
 def _send_log(conn, sid, text, uid=None):
-    r = conn.execute("SELECT send_log FROM sales_invoices WHERE id = ?", (sid,)).fetchone()
-    try:
-        log = json.loads(r["send_log"] or "[]") if r else []
-    except ValueError:
-        log = []
+    """Regel in het logboek van de verkoopfactuur (blijft bewaard, ook na verzenden of betalen)."""
     who = conn.execute("SELECT name FROM users WHERE id = ?", (uid,)).fetchone() if uid else None
-    log.append({"at": now_iso(), "who": who["name"] if who else "WorkPortal", "text": text})
-    conn.execute("UPDATE sales_invoices SET send_log = ? WHERE id = ?", (json.dumps(log[-50:], ensure_ascii=False), sid))
+    conn.execute("INSERT INTO sales_invoice_log (sales_invoice_id, user_id, who, action, created_at) VALUES (?,?,?,?,?)",
+                 (sid, uid, who["name"] if who else "WorkPortal", str(text)[:1000], now_iso()))
+
+
+log_event = _send_log
+
+
+STATUS_SRC = {"excel": "Excel", "snelstart": "SnelStart", "handmatig": "handmatig", "pdf": "factuur-PDF"}
+
+
+def invoice_log(sid):
+    """Logboek van een verkoopfactuur, nieuwste bovenaan: eigen regels + herinneringen/aanmaningen e.d. uit het algemene logboek
+    + wat er van vóór het logboek bekend is (aangemaakt, PDF ontvangen, betaald)."""
+    s = query("SELECT * FROM sales_invoices WHERE id = ?", (sid,), one=True)
+    if not s:
+        return []
+    out = [{"at": r["created_at"], "who": r["who"] or "WorkPortal", "text": r["action"], "seq": r["id"]}
+           for r in query("SELECT * FROM sales_invoice_log WHERE sales_invoice_id = ? ORDER BY id", (sid,))]
+    for r in query("SELECT a.*, u.name AS uname FROM audit_log a LEFT JOIN users u ON u.id = a.user_id"
+                   " WHERE a.entity = 'sales_invoice' AND a.entity_id = ? AND a.action <> 'factuur verzonden'", (sid,)):
+        txt = r["action"][:1].upper() + r["action"][1:]
+        det = (r["details"] or "")
+        if det.startswith(s["number"] or "\0"):
+            det = det[len(s["number"]):].lstrip(" :")
+        out.append({"at": r["created_at"], "who": r["uname"] or "WorkPortal", "text": txt + (f" {det}" if det else "")})
+    texts = " ".join(o["text"].lower() for o in out)
+    if s["created_at"]:
+        src = {"excel": "Excel met openstaande posten", "snelstart": "SnelStart"}.get(s["status_source"] or "", "")
+        out.append({"at": s["created_at"], "who": "WorkPortal", "text": "Factuur aangemaakt" + (f" (uit {src})" if src and "pdf" not in (s["status_source"] or "") else "")})
+    if s["pdf_file_id"] and "pdf ontvangen" not in texts:
+        f = query("SELECT created_at FROM files WHERE id = ?", (s["pdf_file_id"],), one=True)
+        if f:
+            out.append({"at": f["created_at"], "who": "WorkPortal", "text": "Factuur-PDF ontvangen uit het DigiDossier"})
+    if s["status"] == "betaald" and "betaald" not in texts and (s["paid_at"] or s["status_at"]):
+        out.append({"at": s["paid_at"] or s["status_at"], "who": "WorkPortal",
+                    "text": "Betaald" + (f" (volgens {STATUS_SRC.get(s['status_source'], s['status_source'])})" if s["status_source"] else "")})
+    if s["sp_saved_at"] and "sharepoint" not in texts:
+        out.append({"at": s["sp_saved_at"], "who": "WorkPortal", "text": "Opgeslagen in SharePoint"})
+    out.sort(key=lambda o: (o["at"] or "", o.get("seq", 0)), reverse=True)   # zelfde seconde: volgorde van vastleggen
+    return out
 
 
 DEFAULT_SEND_CC = "boekhouding@devreugd-pt.nl, wim@devreugd-pt.nl, cees@devreugd-pt.nl"
@@ -2165,6 +2205,10 @@ def send_one(sid):
             to, cc = _addr_list(f.get("to")), _addr_list(f.get("cc"))
             vals = (", ".join(to), ", ".join(cc), (f.get("subject") or "").strip()[:300], (f.get("body") or "").strip()[:10000])
         if act in ("opslaan", "aanbieden") and s["send_state"] == "klaarzetten":
+            oldv = (s["send_to"] or "", s["send_cc"] or "", s["send_subject"] or "", s["send_body"] or "")
+            if vals != oldv:
+                what = [n for n, a, b in zip(("aan", "cc", "onderwerp", "tekst"), vals, oldv) if a != b]
+                _send_log(conn, sid, "Mail klaargezet: " + ", ".join(what) + " aangepast" + (f" (aan {vals[0]})" if "aan" in what and vals[0] else ""), uid)
             conn.execute("UPDATE sales_invoices SET send_to = ?, send_cc = ?, send_subject = ?, send_body = ?, updated_at = ? WHERE id = ?",
                          vals + (now_iso(), sid))
             rel = invoice_relation(conn, s)
@@ -2177,6 +2221,7 @@ def send_one(sid):
                     if data:
                         from .util import safe_filename
                         save_bytes("sales_invoice", sid, data, safe_filename(up.filename) or "bijlage", kind="send_extra", mime=up.mimetype)
+                        _send_log(conn, sid, f"Bijlage toegevoegd: {safe_filename(up.filename) or 'bijlage'}", uid)
             conn.commit()
         if act in ("aanbieden", "goedkeuren"):
             bad = [a for a in to + cc if not _EMAIL.match(a)]
@@ -2187,11 +2232,14 @@ def send_one(sid):
         if act == "tekst":
             _, subj, body = _send_defaults(conn, s)
             conn.execute("UPDATE sales_invoices SET send_subject = ?, send_body = ? WHERE id = ?", (subj, body, sid))
+            _send_log(conn, sid, "Standaard onderwerp en tekst teruggezet", uid)
             conn.commit()
             flash("Standaard onderwerp en tekst teruggezet.", "ok")
         elif act == "adres":
             to2, c, why = invoice_recipient(conn, s)
             conn.execute("UPDATE sales_invoices SET send_to = ? WHERE id = ?", (to2, sid))
+            if to2:
+                _send_log(conn, sid, f"Adres opgehaald uit de relaties: {to2}", uid)
             conn.commit()
             flash(f"Adres opgehaald ({why}): {to2}." if to2 else ("Klant op de factuur niet gevonden in de relaties." if not c else f"{c['name']}: {why}."),
                   "ok" if to2 else "error")
@@ -2203,6 +2251,8 @@ def send_one(sid):
             if row:
                 from .util import delete_file
                 delete_file(fid)
+                _send_log(conn, sid, f"Bijlage verwijderd: {row['filename'] if 'filename' in row.keys() else ''}".rstrip(": "), uid)
+                conn.commit()
                 flash("Bijlage verwijderd.", "ok")
         elif act == "aanbieden":
             if s["send_state"] != "klaarzetten":
@@ -2212,7 +2262,7 @@ def send_one(sid):
                 return redirect(url_for("debiteuren.send_one", sid=sid))
             conn.execute("UPDATE sales_invoices SET send_state = 'goedkeuren', send_prepared_by = ?, send_prepared_at = ?, send_note = NULL, send_approvals = NULL WHERE id = ?",
                          (uid, now_iso(), sid))
-            _send_log(conn, sid, "Ter goedkeuring aangeboden" + (f": {f.get('note').strip()}" if (f.get("note") or "").strip() else ""), uid)
+            _send_log(conn, sid, "Klaargezet en ter goedkeuring aangeboden" + (f": {f.get('note').strip()}" if (f.get("note") or "").strip() else ""), uid)
             conn.commit()
             _notify_many(conn, appr, f"Factuur {s['number']} goedkeuren", f"{s['cname'] or s['customer_name'] or ''} · {g.user['name']} vraagt om goedkeuring.",
                          f"/debiteuren/{sid}/verzenden")
@@ -2310,10 +2360,7 @@ def send_one(sid):
                   (sid,), one=True)
     from .util import files_for
     extras = files_for("sales_invoice", sid, "send_extra")
-    try:
-        log = json.loads(s["send_log"] or "[]")
-    except ValueError:
-        log = []
+    log = list(reversed(invoice_log(sid)))
     names = {r["id"]: r["name"] for r in query("SELECT id, name FROM users")}
     return render_template("debiteuren/verzend.html", s=s, extras=extras, log=log, SEND_STATES=SEND_STATES, may_edit=may_edit,
                            may_approve=may_approve, is_appr=is_appr, appr_names=[names.get(a, "?") for a in appr], appr=appr,
