@@ -1360,3 +1360,17 @@ section.card, form.card, .card.form { container-type: inline-size; }
   .debsearch input[type=search] { flex: 1 1 100% !important; order: 3; min-width: 0; }
   .debsearch select { flex: 1 1 auto; }
 }
+
+/* Logboek (alle modules): datum · wie links, tekst rechts; op de telefoon onder elkaar */
+.logbook { list-style: none; margin: 0; padding: 0; }
+.logbook > li { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 2px 14px; padding: 7px 0; border-top: 1px solid var(--line-2, var(--line)); font-size: 14px; }
+.logbook > li:first-child { border-top: 0; }
+.logbook .lb-meta { color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.logbook .lb-who { display: block; white-space: normal; }
+.logbook .lb-txt { overflow-wrap: anywhere; line-height: 1.45; }
+@media (max-width: 600px) {
+  .logbook > li { grid-template-columns: minmax(0, 1fr); }
+  .logbook .lb-meta { white-space: normal; }
+  .logbook .lb-who { display: inline; }
+  .logbook .lb-who::before { content: " · "; }
+}

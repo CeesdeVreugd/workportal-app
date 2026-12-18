@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/macros.html" import opt, calc_status %}
 {% block title %}{{ c.number }} {{ c.title }}{% endblock %}
 {% block content %}
@@ -43,6 +44,7 @@
     {% if not readonly %}<button class="btn primary" type="button" id="saveBtn">Opslaan</button>{% endif %}
   </div>
 </div>
+{{ logboek(history) }}
 {% if can('calculatie', 3) %}
 <form method="post" action="{{ url_for('calculatie.delete', cid=c.id) }}" data-confirm="Calculatie {{ c.number }} verwijderen?" style="margin-top:8px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm">Calculatie verwijderen</button></form>
 {% endif %}

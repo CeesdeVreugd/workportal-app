@@ -117,7 +117,9 @@ def customer(cid):
     tickets = query("SELECT t.*, i.name AS installation FROM tickets t LEFT JOIN installations i ON i.id = t.installation_id"
                     " WHERE t.customer_id = ? ORDER BY t.created_at DESC LIMIT 50", (cid,))
     sp_on = _sp_on()
-    return render_template("klanten/customer.html", c=c, locations=locations, contacts=contacts,
+    from .util import history
+    log = history("customer", cid, limit=300)
+    return render_template("klanten/customer.html", log=log, c=c, locations=locations, contacts=contacts,
                            installations=installations, projects=projects, tickets=tickets, TYPE_LABELS=TYPE_LABELS,
                            sp_on=sp_on, sp_folder=sp.customer_folder(get_db(), cid) if sp_on else None)
 
@@ -135,7 +137,11 @@ def edit(cid):
         active = 1 if request.form.get("active") else 0
         execute(f"UPDATE customers SET {', '.join(f + ' = ?' for f in CUSTOMER_FIELDS)}, active = ?, updated_at = ? WHERE id = ?",
                 [vals[f] for f in CUSTOMER_FIELDS] + [active, now_iso(), cid])
-        audit("gewijzigd", "customer", cid)
+        names = {"name": "naam", "short_name": "korte naam", "debtor_no": "debiteurnummer", "relation_type": "soort", "relation_group": "groep",
+                 "address": "adres", "postcode": "postcode", "city": "plaats", "phone": "telefoon", "email": "e-mail", "invoice_email": "factuur-e-mail",
+                 "website": "website", "notes": "notities", "alert": "waarschuwing", "language": "taal"}
+        changed = [names.get(f, f) for f in CUSTOMER_FIELDS if str(vals[f] or "") != str(c[f] or "")] + (["actief"] if active != (c["active"] or 0) else [])
+        audit("gewijzigd", "customer", cid, ", ".join(changed) if changed else None)
         flash("Relatie opgeslagen.", "ok")
         return redirect(url_for("klanten.customer", cid=cid))
     return render_template("klanten/customer_form.html", c=c, edit=True, cid=cid, TYPES=RELATION_TYPES,
@@ -163,10 +169,12 @@ def add_location(cid):
     elif lid:
         execute("UPDATE locations SET name=?, address=?, postcode=?, city=? WHERE id=? AND customer_id=?",
                 (_f("name"), _f("address"), _f("postcode"), _f("city"), lid, cid))
+        audit("locatie gewijzigd", "customer", cid, _f("name"))
         flash("Locatie opgeslagen.", "ok")
     else:
         execute("INSERT INTO locations (customer_id, name, address, postcode, city) VALUES (?,?,?,?,?)",
                 (cid, _f("name"), _f("address"), _f("postcode"), _f("city")))
+        audit("locatie toegevoegd", "customer", cid, _f("name"))
         flash("Locatie toegevoegd.", "ok")
     return redirect(url_for("klanten.customer", cid=cid) + "#locaties")
 
@@ -181,10 +189,12 @@ def add_contact(cid):
     elif ctid:
         execute("UPDATE contacts SET name=?, function=?, phone=?, email=?, location_id=? WHERE id=? AND customer_id=?",
                 (_f("name"), _f("function"), _f("phone"), _f("email"), loc, ctid, cid))
+        audit("contactpersoon gewijzigd", "customer", cid, _f("name"))
         flash("Contactpersoon opgeslagen.", "ok")
     else:
         execute("INSERT INTO contacts (customer_id, location_id, name, function, phone, email) VALUES (?,?,?,?,?,?)",
                 (cid, loc, _f("name"), _f("function"), _f("phone"), _f("email")))
+        audit("contactpersoon toegevoegd", "customer", cid, _f("name"))
         flash("Contactpersoon toegevoegd.", "ok")
     return redirect(url_for("klanten.customer", cid=cid) + "#contacten")
 
@@ -202,10 +212,12 @@ def add_installation(cid):
     elif iid:
         execute("UPDATE installations SET name=?, serial=?, year=?, location_id=?, project_id=?, service_interval_months=?,"
                 " next_service=?, notes=?, alert=?, bring=? WHERE id=? AND customer_id=?", vals + (iid, cid))
+        audit("installatie gewijzigd", "customer", cid, vals[0])
         flash("Installatie opgeslagen.", "ok")
     else:
         iid = execute("INSERT INTO installations (name, serial, year, location_id, project_id, service_interval_months,"
                       " next_service, notes, alert, bring, customer_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", vals + (cid,))
+        audit("installatie toegevoegd", "customer", cid, vals[0])
         flash("Installatie toegevoegd.", "ok")
     if iid:
         save_uploads("installation", iid, field="files")
@@ -316,7 +328,10 @@ def quick_add(kind):
 @require("klanten", BEWERKEN)
 def delete_sub(cid, kind, oid):
     table = {"locatie": "locations", "contact": "contacts", "installatie": "installations"}.get(kind) or abort(404)
+    row = query(f"SELECT name FROM {table} WHERE id = ? AND customer_id = ?", (oid, cid), one=True)
     execute(f"DELETE FROM {table} WHERE id = ? AND customer_id = ?", (oid, cid))
+    if row:
+        audit({"locatie": "locatie", "contact": "contactpersoon", "installatie": "installatie"}[kind] + " verwijderd", "customer", cid, row["name"])
     flash("Verwijderd.", "ok")
     return redirect(url_for("klanten.customer", cid=cid))
 

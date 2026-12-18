@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% block title %}Factuur {{ s.number }}{% endblock %}
 {% block content %}
 {% set pdf_url = url_for('main.file', fid=s.pdf_file_id) if s.pdf_file_id else None %}
@@ -77,9 +78,10 @@
       · factuur-e-mail: {% if cust and cust.invoice_email %}{{ cust.invoice_email }}{% elif s.customer_id %}<a href="{{ url_for('klanten.edit', cid=s.customer_id) }}">nog invullen bij de relatie</a>{% else %}klant niet gekoppeld{% endif %}</div></div></div>
   {% if can('debiteuren', 2) and s.status == 'open' %}
   <div class="actions" style="margin:0 0 10px">
-    <form method="post" action="{{ url_for('debiteuren.make_letter', sid=s.id) }}" class="inline dunmk"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if s.send_state in ('klaarzetten', 'goedkeuren') %}<span class="small muted">Herinneren kan pas als de factuur naar de klant verstuurd is.</span>
+    {% else %}<form method="post" action="{{ url_for('debiteuren.make_letter', sid=s.id) }}" class="inline dunmk"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <select name="level" aria-label="Soort">{% for k, v in LEVELS.items() %}<option value="{{ k }}" {{ 'selected' if k == [s.dun_level + 1, 3]|min }}>{{ v }}</option>{% endfor %}</select>
-      <button class="btn primary sm">{{ icon('mail') }}Opstellen</button></form>
+      <button class="btn primary sm">{{ icon('mail') }}Opstellen</button></form>{% endif %}
     <form method="post" action="{{ url_for('debiteuren.toggle_no_dunning', sid=s.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm ghost">{{ 'Weer aanmanen' if s.no_dunning else 'Niet aanmanen' }}</button></form>
     <form method="post" action="{{ url_for('debiteuren.mark_paid', sid=s.id) }}" class="inline" data-confirm="Factuur {{ s.number }} op betaald zetten?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm ghost">{{ icon('check') }}Op betaald zetten</button></form>
       <details class="cred-pop dunpost"><summary class="btn sm ghost">{{ icon('timer') }}Uitstellen{% if s.postpone_until and s.postpone_until > today %} (tot {{ s.postpone_until|date }}){% endif %}</summary>
@@ -103,12 +105,7 @@
   {% else %}<div class="prose" style="white-space:pre-line">{{ s.note or '–' }}</div>{% endif %}
 </section>
 
-<section class="card" id="logboek">
-  <div class="card-head"><h2>Logboek</h2><span class="small muted">nieuwste bovenaan</span></div>
-  <div class="cred-log">
-    {% for l in log %}<span class="small muted nowrap">{{ l.at|dt('%d-%m-%y %H:%M') }}</span><span>{{ l.text }}{% if l.who %} · <span class="muted">{{ l.who }}</span>{% endif %}</span>{% else %}<span class="muted">Nog niets vastgelegd.</span>{% endfor %}
-  </div>
-</section>
+{{ logboek(log, 'nieuwste bovenaan') }}
 
   </div>
 </div>

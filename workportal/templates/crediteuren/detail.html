@@ -1,5 +1,6 @@
 {% from "crediteuren/_cats.html" import cats, has_cats %}{% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/macros.html" import attachments as att_list %}
 {% block title %}{{ r.supplier or 'Factuur' }} {{ r.invoice_no or '' }}{% endblock %}
 {% block content %}
@@ -302,12 +303,7 @@
       {% endif %}
     </section>
 
-    <section class="card">
-      <div class="card-head"><h2>Logboek</h2></div>
-      <div class="cred-log">
-        {% for l in logs %}<span class="small muted nowrap">{{ l.created_at|dt('%d-%m %H:%M') }}</span><span>{{ l.action }}{% if l.who %} · <span class="muted">{{ l.who }}</span>{% endif %}</span>{% endfor %}
-      </div>
-    </section>
+    {{ logboek(logs) }}
 
     {% if can('crediteuren', 3) %}
     <form method="post" action="{{ url_for('crediteuren.delete', iid=r.id) }}" style="text-align:right">

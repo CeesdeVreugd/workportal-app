@@ -1020,6 +1020,12 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V260 (2.29.0)
+- **Logboek in alle modules**, met één opmaak (partials/logboek.html): datum en naam links, tekst rechts; op de telefoon onder elkaar, lange teksten (mailadressen) breken netjes af; na 15 regels "Alles tonen".
+  - Nieuw: Relaties (wijzigingen met welke velden, locaties, contactpersonen, installaties), Calculatie (aangemaakt, statuswijziging, opslaan – één regel per persoon per half uur), Nacalculatie (alle imports van de order, opmerkingen, calculatie-Excel), Kenniscentrum (artikelen en rekentools), 3D-viewer (uploads en verwijderingen), Komdex-koppeling in Beheer > DC01 (orderbonnen, na-calculaties, nieuwe ordermappen, relatielijst).
+  - Bestaande logboeken (projecten/orders, service, druktesten, inkoop- en verkoopfacturen, taken) gebruiken nu dezelfde opmaak.
+- Verkoopfacturen: **Herinnering opstellen** vanaf de factuur werkte niet als de factuur nog niet vervallen of uitgesteld was: het voorstel werd direct weer opgeruimd. Een zelf opgesteld voorstel blijft nu staan; bij een factuur die nog niet verstuurd is of op "niet aanmanen" staat, komt een duidelijke melding.
+
 ## V259 (2.28.8)
 - Verkoopfacturen: elke factuur heeft een **Logboek** (onderaan de factuurkaart), dat ook na verzenden en betalen blijft staan: PDF ontvangen uit het DigiDossier, mail klaargezet (wat er is aangepast), bijlagen, klaargezet en ter goedkeuring aangeboden (door wie), goedgekeurd/teruggestuurd/ingetrokken (door wie), verzonden (aan wie), opgeslagen in SharePoint, herinneringen/aanmaningen, uitstel, betaald (Excel, SnelStart of handmatig).
 - Migratie 60: tabel sales_invoice_log; de bestaande verzendhistorie wordt overgenomen.

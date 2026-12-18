@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V259: logboek per verkoopfactuur (klaarzetten, goedkeuren, verzenden, betaald)"
+set "OMSCHRIJVING=WorkPortal V260: logboek in alle modules, telefoonweergave logboeken, herinnering opstellen vanaf factuur hersteld"
 
 echo.
 echo ============================================

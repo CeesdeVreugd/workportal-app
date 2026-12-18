@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/macros.html" import ticket_status, prio, photos %}
 {% from "partials/alert.html" import alert_box, alert_dialog %}
 {% block title %}{{ t.number }}{% endblock %}
@@ -244,8 +245,6 @@
 
 {% with entity='ticket', eid=t.id, to_sp=False, kind='ticket' %}{% include "modellen/_section.html" %}{% endwith %}
 {% include "partials/toolcalcs.html" %}
-<section class="card"><h2>Historie</h2><div class="rows">
-{% for h in history %}<div class="rowitem"><div class="grow"><div class="s">{{ h.created_at|dt }} · {{ h.who or 'Systeem' }}</div><div>{{ h.action|capitalize }}{% if h.details %}: {{ h.details }}{% endif %}</div></div></div>{% endfor %}
-</div></section>
+{{ logboek(history) }}
 {% if can('service', 3) %}<form method="post" action="{{ url_for('service.delete', tid=t.id) }}" data-confirm="Ticket {{ t.number }} met alle bezoeken en foto's verwijderen?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm">Ticket verwijderen</button></form>{% endif %}
 {% endblock %}

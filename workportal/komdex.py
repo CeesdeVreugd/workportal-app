@@ -328,6 +328,13 @@ def _notify(conn, items):
             print(f"[WorkPortal] Melding nieuwe order mislukt: {exc}", flush=True)
 
 
+def _klog(conn, action, details, eid=None):
+    """Regel in het logboek van de Komdex-koppeling (Beheer > DC01); user_id leeg = het DC01-script."""
+    conn.execute("INSERT INTO audit_log (user_id, action, entity, entity_id, details, created_at) VALUES (NULL,?,?,?,?,?)",
+                 (action, "komdex", eid, str(details)[:1000], now_iso()))
+    conn.commit()
+
+
 def receive(conn, folders):
     """Verwerkt de volledige lijst met mappen van het script. Geeft een samenvatting terug."""
     now = now_iso()
@@ -426,6 +433,9 @@ def receive(conn, folders):
             if len(want_nacalc) >= NACALC_PER_RUN:
                 break
     sp.set_setting(conn, "komdex_last_want", str(len(want)))
+    if new_items and not first:
+        _klog(conn, "nieuwe ordermappen", ", ".join(str(i.get("number") or i.get("folder")) for i in new_items[:20])
+              + (f" en {len(new_items) - 20} meer" if len(new_items) > 20 else ""))
     return {"ontvangen": len(folders), "ordermappen": len(seen), "nieuw": len(new_items), "eerste_keer": first,
             "want": want, "want_nacalc": want_nacalc, "nacalc_gezien": len(nacalc_seen)}
 
@@ -479,6 +489,7 @@ def orderbon():
                      (now, f"Orderbon '{fname}' kon niet worden gelezen{reden}.",
                       f"{js.get('filename')}|{js.get('modified') or ''}|{js.get('size') or ''}"[:400] if js.get("modified") else None, it["id"]))
         conn.commit()
+        _klog(conn, "orderbon niet leesbaar", f"{it['number']}: {fname}{reden}", it["id"])
         return jsonify({"ok": False, "melding": "Orderbon niet leesbaar"}), 200
     if it["status"] == "genegeerd":
         # genegeerde map met een orderbon: het is een echte order, dus weer oppakken
@@ -533,6 +544,7 @@ def orderbon():
             conn.commit()
         except Exception:
             pass
+    _klog(conn, "orderbon ontvangen", f"{it['number']}: {result}", it["id"])
     return jsonify({"ok": True, "ordertype": bon.get("order_type"), "resultaat": result})
 
 
@@ -575,11 +587,13 @@ def nacalculatie():
         conn.execute("UPDATE order_inbox SET nacalc_sig = ?, nacalc_at = ?, nacalc_note = ? WHERE id = ?",
                      (sig, now, f"'{fname}' kon niet worden ingelezen: {_nacalc_reden(fname, exc)}"[:500], it["id"]))
         conn.commit()
+        _klog(conn, "na-calculatie niet leesbaar", f"{it['number']}: {fname}", it["id"])
         return jsonify({"ok": False, "resultaat": "niet leesbaar"}), 200
     n = conn.execute("SELECT project_id FROM nacalcs WHERE id = ?", (nid,)).fetchone()
     conn.execute("UPDATE order_inbox SET nacalc_sig = ?, nacalc_at = ?, nacalc_id = ?, nacalc_note = NULL,"
                  " project_id = COALESCE(project_id, ?) WHERE id = ?", (sig, now, nid, n["project_id"] if n else None, it["id"]))
     conn.commit()
+    _klog(conn, "na-calculatie geïmporteerd", f"{it['number']}: {fname}", it["id"])
     return jsonify({"ok": True, "resultaat": f"geïmporteerd (na-calculatie {nid})"})
 
 
@@ -655,8 +669,10 @@ def relations_api():
         traceback.print_exc()
         sp.set_setting(conn, "rel_pdf_error", f"{now_iso()}|{type(exc).__name__}: {str(exc)[:200]}")
         conn.commit()
+        _klog(conn, "relatielijst niet verwerkt", f"{type(exc).__name__}: {str(exc)[:200]}")
         return jsonify({"ok": False, "resultaat": f"FOUT in WorkPortal: {type(exc).__name__}: {str(exc)[:200]}"})
     sp.set_setting(conn, "rel_pdf_error", "")
     conn.commit()
+    _klog(conn, "relatielijst verwerkt", f"{info['records']} relaties: {info['nieuw']} nieuw, {info['bijgewerkt']} bijgewerkt")
     return jsonify({"ok": True, "resultaat": f"{info['records']} relaties: {info['nieuw']} nieuw, {info['bijgewerkt']} bijgewerkt"
                                              f"{', ' + str(info['twijfel']) + ' te beoordelen' if info['twijfel'] else ''}"})

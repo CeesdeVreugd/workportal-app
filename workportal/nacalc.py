@@ -7,7 +7,7 @@ from .engine import parse_erp_xlsx, compute_nacalc, load_calc
 from .integrations import fetch_nacalc, nacalc_configured
 from .pdf import nacalc_pdf
 from .permissions import require, can, LEZEN, BEWERKEN, BEHEER
-from .util import now_iso, audit, to_float, to_int, save_bytes, safe_filename
+from .util import now_iso, audit, to_float, to_int, save_bytes, safe_filename, history as audit_history
 
 bp = Blueprint("nacalc", __name__, url_prefix="/nacalculatie")
 
@@ -174,7 +174,11 @@ def detail(nid):
                      "result": s["result"], "margin_pct": s["margin_pct"], "status": s["status"], "mode": s["mode"],
                      "unit_cost": s.get("unit_cost")})
     calcs = query("SELECT id, number, title FROM calculations ORDER BY updated_at DESC")
-    return render_template("nacalc/detail.html", n=n, calc=calc, s=summary, items=items, hist=hist, calcs=calcs,
+    if n["order_no"]:   # logboek over alle imports van deze order
+        log = audit_history(None, where="a.entity = 'nacalc' AND a.entity_id IN (SELECT id FROM nacalcs WHERE order_no = ?)", params=(n["order_no"],))
+    else:
+        log = audit_history("nacalc", nid)
+    return render_template("nacalc/detail.html", log=log, n=n, calc=calc, s=summary, items=items, hist=hist, calcs=calcs,
                            pa=nacalc_configured(), notes=notes_for(n), oprops=_oprops(n), opts=_opts(n),
                            xcalc=json.loads(n["xcalc_json"]) if n.get("xcalc_json") else None, REGIE_PREFIX=REGIE_PREFIX)
 
@@ -248,6 +252,7 @@ def excel_map(nid):
     x["map"] = {s["name"]: (request.form.get(f"map_{i}") or None) for i, s in enumerate(x.get("sections", []))}
     where, params = ("order_no = ?", (n["order_no"],)) if n["order_no"] else ("id = ?", (nid,))
     execute(f"UPDATE nacalcs SET xcalc_json = ? WHERE {where}", (json.dumps(x),) + params)
+    audit("koppeling calculatie-Excel aangepast", "nacalc", nid, x.get("name") or n.get("xcalc_name"))
     flash("Koppeling opgeslagen.", "ok")
     return redirect(url_for("nacalc.detail", nid=nid) + "#calculatie")
 
@@ -258,6 +263,7 @@ def excel_delete(nid):
     n, _ = _load(nid)
     where, params = ("order_no = ?", (n["order_no"],)) if n["order_no"] else ("id = ?", (nid,))
     execute(f"UPDATE nacalcs SET xcalc_json = NULL, xcalc_name = NULL, xcalc_file_id = NULL WHERE {where}", params)
+    audit("calculatie-Excel losgekoppeld", "nacalc", nid, n.get("xcalc_name"))
     flash("Excel-calculatie losgekoppeld.", "ok")
     return redirect(url_for("nacalc.detail", nid=nid) + "#calculatie")
 
@@ -286,6 +292,7 @@ def note_delete(nid, xid):
     if x["created_by"] != g.user["id"] and not can("nacalculatie", BEHEER):
         abort(403)
     execute("DELETE FROM nacalc_notes WHERE id = ?", (xid,))
+    audit("opmerking verwijderd", "nacalc", nid, (x["body"] or "")[:200])
     flash("Opmerking verwijderd.", "ok")
     return redirect(url_for("nacalc.detail", nid=nid) + "#opmerkingen")
 

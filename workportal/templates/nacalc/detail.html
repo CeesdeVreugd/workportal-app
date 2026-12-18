@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/orderprops.html" import order_props %}
 {% from "partials/macros.html" import opt %}
 {% block title %}Na-calculatie {{ n.order_no }}{% endblock %}
@@ -221,5 +222,6 @@
     <p class="hint">Elke import wordt bewaard, zodat je ziet hoe het resultaat zich tijdens het project ontwikkelt.</p>
   </section>
 </div>
+{{ logboek(log, 'imports, opmerkingen en instellingen van deze order') }}
 {% if can('nacalculatie', 3) %}<form method="post" action="{{ url_for('nacalc.delete', nid=n.id) }}" data-confirm="Deze import verwijderen?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm">Import verwijderen</button></form>{% endif %}
 {% endblock %}

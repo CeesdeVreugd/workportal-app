@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/macros.html" import ticket_status, opt %}
 {% from "partials/alert.html" import alert_box %}
 {% block title %}{{ c.name }}{% endblock %}
@@ -108,6 +109,7 @@
   <div class="rows">{% for t in tickets %}<a class="rowitem" href="{{ url_for('service.detail', tid=t.id) }}"><div class="grow"><div class="t">{{ t.title }}</div><div class="s">{{ t.number }} · {{ t.created_at|date }}{% if t.installation %} · {{ t.installation }}{% endif %}</div></div>{{ ticket_status(t.status) }}</a>{% else %}<div class="empty">Geen tickets.</div>{% endfor %}</div>
 </section>
 {% endif %}
+{{ logboek(log, 'wijzigingen aan deze relatie, locaties, contactpersonen en installaties') }}
 {% if can('klanten', 3) %}
 <form method="post" action="{{ url_for('klanten.delete', cid=c.id) }}" data-confirm="Relatie {{ c.name }} definitief verwijderen, inclusief locaties, contactpersonen en installaties?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm">Relatie verwijderen</button></form>
 {% endif %}

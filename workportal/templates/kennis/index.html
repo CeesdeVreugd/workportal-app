@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% block title %}Kenniscentrum{% endblock %}
 {% block content %}
 <div class="pagehead">
@@ -26,4 +27,5 @@
   {% else %}<div class="empty">Geen artikelen gevonden.</div>{% endfor %}
   </div>
 </section>
+{{ logboek(log, 'artikelen: wie wat heeft geschreven, aangepast of verwijderd') }}
 {% endblock %}

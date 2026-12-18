@@ -11,7 +11,7 @@ from .engine import load_calc, compute_calc
 from .permissions import require, can, LEZEN, BEWERKEN, BEHEER
 from .seed import CATEGORIES, CATEGORY_TITLES, WORKTYPES
 from .klanten import customer_options, ask_snelstart
-from .util import now_iso, audit, to_float, to_int, next_number, safe_filename
+from .util import now_iso, audit, history, to_float, to_int, next_number, safe_filename
 
 bp = Blueprint("calculatie", __name__, url_prefix="/calculatie")
 
@@ -171,7 +171,7 @@ def edit(cid):
     projects = query("SELECT id, number, name, customer_id FROM projects WHERE kind = 'project' ORDER BY number DESC")
     nacalcs = query("SELECT id, imported_at, order_no FROM nacalcs WHERE calc_id = ? ORDER BY imported_at DESC", (cid,))
     readonly = not can("calculatie", BEWERKEN)
-    return render_template("calculatie/edit.html", c=data, customers=customers, projects=projects, nacalcs=nacalcs,
+    return render_template("calculatie/edit.html", c=data, history=history("calc", cid), customers=customers, projects=projects, nacalcs=nacalcs,
                            STATUSES=STATUSES, UNITS=UNITS, CATEGORIES=CATEGORIES, WORKTYPES=dict(WORKTYPES),
                            readonly=readonly)
 
@@ -179,7 +179,7 @@ def edit(cid):
 @bp.route("/<int:cid>/opslaan", methods=["POST"])
 @require("calculatie", BEWERKEN)
 def save(cid):
-    _calc_or_404(cid)
+    before = _calc_or_404(cid)
     js = request.get_json(silent=True) or {}
     parts = js.get("parts")
     if not isinstance(parts, list) or not parts:
@@ -192,7 +192,29 @@ def save(cid):
              status, js.get("notes") or None, now_iso(), cid))
     save_structure(cid, parts)
     totals = compute_calc(load_calc(cid))
+    _log_save(cid, before.get("status"), status, totals["total"])
     return jsonify({"ok": True, "total": totals["total"], "saved_at": now_iso()})
+
+
+def _log_save(cid, old_status, new_status, total):
+    """Logboek: een statuswijziging altijd; gewoon opslaan (gebeurt automatisch, vaak) één regel per persoon per half uur."""
+    labels = dict(STATUSES)
+    tot = f"totaal € {total:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") if isinstance(total, (int, float)) else ""
+    if old_status != new_status:
+        audit("status gewijzigd", "calc", cid, f"{labels.get(old_status, old_status)} → {labels.get(new_status, new_status)}" + (f", {tot}" if tot else ""))
+        return
+    last = query("SELECT id, user_id, created_at FROM audit_log WHERE entity = 'calc' AND entity_id = ? ORDER BY id DESC LIMIT 1", (cid,), one=True)
+    from datetime import datetime, timedelta, timezone
+    recent = False
+    if last and last["user_id"] == g.user["id"]:
+        try:
+            recent = datetime.fromisoformat(last["created_at"].replace("Z", "+00:00")) > datetime.now(timezone.utc) - timedelta(minutes=30)
+        except ValueError:
+            pass
+    if recent and query("SELECT action FROM audit_log WHERE id = ?", (last["id"],), one=True)["action"] == "opgeslagen":
+        execute("UPDATE audit_log SET details = ?, created_at = ? WHERE id = ?", (tot or None, now_iso(), last["id"]))
+    else:
+        audit("opgeslagen", "calc", cid, tot or None)
 
 
 @bp.route("/<int:cid>/kopie", methods=["POST"])

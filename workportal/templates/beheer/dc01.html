@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/orderprops.html" import order_props %}
 {% from "beheer/_dc01_status.html" import dc01_status %}
 {% block title %}DC01{% endblock %}
@@ -83,4 +84,5 @@
   </tbody></table></div>
 </form>
 {% if items|length >= 600 %}<p class="small muted">Eerste 600 getoond; gebruik zoeken of filters.</p>{% endif %}
+{{ logboek(klog, 'wat het script op DC01 naar WorkPortal stuurde: orderbonnen, na-calculaties, nieuwe ordermappen en de relatielijst', title='Logboek Komdex-koppeling') }}
 {% endblock %}

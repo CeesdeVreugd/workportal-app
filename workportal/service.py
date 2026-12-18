@@ -155,7 +155,7 @@ def detail(tid):
                   " WHERE n.ticket_id = ? ORDER BY n.created_at DESC, n.id DESC", (tid,))
     nfiles = {n["id"]: files_for("ticket_note", n["id"]) for n in notes}
     history = query("SELECT a.*, u.name AS who FROM audit_log a LEFT JOIN users u ON u.id = a.user_id"
-                    " WHERE a.entity = 'ticket' AND a.entity_id = ? ORDER BY a.id DESC LIMIT 30", (tid,))
+                    " WHERE a.entity = 'ticket' AND a.entity_id = ? ORDER BY a.id DESC LIMIT 300", (tid,))
     from .kennis import calcs_for
     import json
     metas = {n["id"]: json.loads(n["mail_meta"]) for n in notes if n["mail_meta"]}

@@ -1006,13 +1006,16 @@ def letter_ids(L):
     return [int(x) for x in ids if str(x).isdigit()] or [L["invoice_id"]]
 
 
-def _dunnable(inv, today=None):
-    """Mag deze factuur in een herinnering? (open, vervallen, niet uitgesteld, niet 'niet aanmanen')"""
+def _dunnable(inv, today=None, manual=False):
+    """Mag deze factuur in een herinnering? (open, vervallen, niet uitgesteld, niet 'niet aanmanen')
+    manual: zelf opgesteld vanaf de factuur; dan mag het ook vóór de vervaldatum of tijdens uitstel."""
     today = today or _today().isoformat()
     if inv["status"] != "open" or inv["no_dunning"] or (inv["open_amount"] is not None and inv["open_amount"] <= 0.004):
         return False
     if inv["send_state"] in ("klaarzetten", "goedkeuren"):   # nog niet naar de klant verstuurd
         return False
+    if manual:
+        return True
     if inv["postpone_until"] and inv["postpone_until"] > today:
         return False
     dd = _d(inv["due_date"])
@@ -1056,7 +1059,8 @@ def cleanup(conn):
     for L in conn.execute("SELECT * FROM dunning_letters WHERE status = 'voorstel'").fetchall():
         ids = letter_ids(L)
         rows = conn.execute(f"SELECT * FROM sales_invoices WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
-        keep = [r["id"] for r in rows if _dunnable(r, today)]
+        manual = not L["auto"]   # zelf opgesteld: niet weghalen omdat de factuur nog niet vervallen of uitgesteld is
+        keep = [r["id"] for r in rows if _dunnable(r, today, manual=manual)]
         if not keep:
             conn.execute("UPDATE dunning_letters SET status = 'vervallen', note = 'Geen openstaande facturen meer', updated_at = ? WHERE id = ?",
                          (now_iso(), L["id"]))
@@ -1186,7 +1190,7 @@ def send_letter(conn, lid):
         return False, "Vul een geldig e-mailadres in (bij voorkeur de factuur-e-mail bij de relatie)."
     ids = letter_ids(L)
     invs = [r for r in conn.execute(f"SELECT * FROM sales_invoices WHERE id IN ({','.join('?' * len(ids))}) ORDER BY due_date, number", ids)
-            if _dunnable(r)]
+            if _dunnable(r, manual=not L["auto"])]
     # vlak voor versturen: in SnelStart kijken of er inmiddels betaald is
     paid, now = [], now_iso()
     for inv in list(invs):
@@ -1386,7 +1390,7 @@ def _save_letter(lid):
     L = _letter(lid)
     # welke facturen meegaan (aanvinken); alleen facturen van dezelfde klant die mogen
     if f.get("has_invoices"):
-        allowed = {r["id"] for r in _group_invoices(get_db(), L["group_key"] or f"i{L['invoice_id']}")}
+        allowed = {r["id"] for r in _group_invoices(get_db(), L["group_key"] or f"i{L['invoice_id']}")} | set(letter_ids(L))
         chosen = [int(x) for x in f.getlist("inv") if str(x).isdigit() and int(x) in allowed]
         if chosen:
             execute("UPDATE dunning_letters SET invoice_ids = ?, invoice_id = ? WHERE id = ?", (json.dumps(chosen), chosen[0], lid))
@@ -1470,6 +1474,11 @@ def make_letter(sid):
     if inv["status"] != "open":
         flash("Deze factuur staat niet open.", "error")
         return redirect(url_for("debiteuren.detail", sid=sid))
+    if not _dunnable(inv, manual=True):
+        why = ("de factuur is nog niet naar de klant verstuurd" if inv["send_state"] in ("klaarzetten", "goedkeuren")
+               else "de factuur staat op 'niet aanmanen'" if inv["no_dunning"] else "er staat niets meer open")
+        flash(f"Geen herinnering opgesteld: {why}.", "error")
+        return redirect(url_for("debiteuren.detail", sid=sid) + "#aanmanen")
     level = request.form.get("level", type=int) or min(inv["dun_level"] + 1, 3)
     level = level if level in LEVELS else 1
     key = group_key(inv)
@@ -1479,7 +1488,10 @@ def make_letter(sid):
     conn.execute("UPDATE dunning_letters SET status = 'vervallen', note = 'Vervangen door een nieuw voorstel', updated_at = ?"
                  " WHERE status = 'voorstel' AND (group_key = ? OR invoice_id = ?)", (now_iso(), key, sid))
     lid = new_letter(conn, invs, level, auto=False, uid=g.user["id"])
+    _send_log(conn, sid, f"{LEVELS[level]} opgesteld (voorstel)", g.user["id"])
     conn.commit()
+    flash(f"{LEVELS[level]} opgesteld voor factuur {inv['number']}" + (f" (met {len(invs) - 1} andere vervallen factu{'ur' if len(invs) == 2 else 'ren'} van deze klant)" if len(invs) > 1 else "")
+          + ". Controleer de tekst en verstuur hem hieronder.", "ok")
     return redirect(url_for("debiteuren.dunning") + f"#l{lid}")
 
 

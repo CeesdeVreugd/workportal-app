@@ -488,7 +488,10 @@ def dc01():
     n_users, n_email = komdex.notify_targets(get_db())
     staff = query("SELECT u.id, u.name, GROUP_CONCAT(r.name, ', ') AS roles FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id"
                   " LEFT JOIN roles r ON r.id = ur.role_id WHERE u.active = 1 GROUP BY u.id ORDER BY u.name")
-    return render_template("beheer/dc01.html", items=items, counts=counts, flt=flt, q=q, status=komdex.status(),
+    from .util import history
+    klog = [{"at": r["created_at"], "who": r["who"] or "DC01-script", "text": r["action"][:1].upper() + r["action"][1:] + (f": {r['details']}" if r["details"] else "")}
+            for r in history("komdex", limit=200)]
+    return render_template("beheer/dc01.html", klog=klog, items=items, counts=counts, flt=flt, q=q, status=komdex.status(),
                            order_dir=sp.setting(get_db(), "komdex_order_dir"), staff=staff, notify_ids=set(n_users),
                            notify_email=n_email, notify_custom=bool(sp.setting(get_db(), "komdex_notify_users")))
 

@@ -126,7 +126,19 @@ def index():
             t = query("SELECT number, title FROM tickets WHERE id = ?", (f["entity_id"],), one=True)
             d["where"] = f"Ticket {t['number']}" if t else "–"
         items.append(d)
-    return render_template("modellen/index.html", items=items, occt=occt_installed(), max_mb=MAX_MB, cache_mb=cache_mb())
+    from .util import history
+    log = []
+    for r in history(None, where="a.action LIKE '3D-model%'", limit=150):
+        where = ""
+        if r["entity"] == "project" and r["entity_id"]:
+            p = query("SELECT number, kind FROM projects WHERE id = ?", (r["entity_id"],), one=True)
+            where = f" bij {'order' if p and p['kind'] == 'order' else 'project'} {p['number']}" if p else ""
+        elif r["entity"] == "ticket" and r["entity_id"]:
+            t = query("SELECT number FROM tickets WHERE id = ?", (r["entity_id"],), one=True)
+            where = f" bij ticket {t['number']}" if t else ""
+        act = r["action"] if r["action"] != "3D-model" else "3D-model geüpload"
+        log.append({"at": r["created_at"], "who": r["who"], "text": f"{act}{where}" + (f": {r['details']}" if r["details"] else "")})
+    return render_template("modellen/index.html", log=log, items=items, occt=occt_installed(), max_mb=MAX_MB, cache_mb=cache_mb())
 
 
 @bp.route("/bekijk")
@@ -194,11 +206,11 @@ def upload(entity, eid):
             if res and res[0]:
                 done += 1
                 to_sp += 1
-                audit("3D-model", "project", eid, f"{name} naar SharePoint")
+                audit("3D-model geüpload", "project", eid, f"{name} naar SharePoint")
                 continue
             errors.append(f"{name}: {res[1] if res else 'SharePoint niet beschikbaar'}; lokaal opgeslagen")
         fid = save_bytes(entity, eid, data, name, kind="model3d", mime="application/octet-stream")
-        audit("3D-model", entity, eid, name)
+        audit("3D-model geüpload", entity, eid, name)
         convert_to_gltf(query("SELECT * FROM files WHERE id = ?", (fid,), one=True))
         done += 1
     if done:

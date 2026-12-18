@@ -1,0 +1,16 @@
+{#- Eén logboek-opmaak voor alle modules. items: rijen uit audit_log (created_at, who, action, details) of dicts (at, who, text).
+    Op de telefoon staat de datum + naam boven de tekst; lange teksten (mailadressen) breken netjes af. -#}
+{% macro _rows(rows) %}<ol class="logbook">{% for l in rows %}
+  {%- set at = l.at if (l.at is defined and l.at) else l.created_at -%}
+  {%- set txt = l.text if (l.text is defined and l.text) else ((l.action|capitalize) ~ (': ' ~ l.details if l.details else '')) -%}
+  <li><div class="lb-meta">{{ at|dt('%d-%m-%y %H:%M') }}<span class="lb-who">{{ l.who or 'WorkPortal' }}</span></div><div class="lb-txt">{{ txt }}</div></li>
+{%- endfor %}</ol>{% endmacro %}
+{% macro logboek(items, sub=None, title='Logboek', anchor='logboek', show=15, empty='Nog niets vastgelegd.') %}
+{%- set items = items|list -%}
+<section class="card" id="{{ anchor }}">
+  <div class="card-head"><div><h2>{{ title }}</h2>{% if sub %}<div class="small muted">{{ sub }}</div>{% endif %}</div></div>
+  {% if items %}{{ _rows(items[:show]) }}
+  {% if items|length > show %}<details class="logmore"><summary class="small">Alles tonen ({{ items|length }})</summary>{{ _rows(items[show:]) }}</details>{% endif %}
+  {% else %}<p class="muted small">{{ empty }}</p>{% endif %}
+</section>
+{% endmacro %}

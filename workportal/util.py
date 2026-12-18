@@ -172,6 +172,21 @@ def audit(action, entity=None, entity_id=None, details=None):
             (uid, action, entity, entity_id, details, now_iso()))
 
 
+def history(entity, eid=None, *more, limit=300, where=None, params=()):
+    """Logboekregels uit audit_log (nieuwste eerst) voor één of meer (entity, id)-paren, of met een eigen WHERE."""
+    from .db import query
+    conds, args = [], []
+    pairs = [(entity, eid)] + [tuple(more[i:i + 2]) for i in range(0, len(more), 2)] if entity else []
+    for e, i in pairs:
+        conds.append("(a.entity = ? AND a.entity_id = ?)" if i is not None else "(a.entity = ?)")
+        args += [e, i] if i is not None else [e]
+    if where:
+        conds.append(f"({where})")
+        args += list(params)
+    return query("SELECT a.*, u.name AS who FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE " + " OR ".join(conds)
+                 + f" ORDER BY a.created_at DESC, a.id DESC LIMIT {int(limit)}", args)
+
+
 DEFAULT_SETTINGS = {
     "mobile_off": '["calculatie"]',   # modules die niet op de telefoon beschikbaar zijn (JSON-lijst)
     "verify_days": "14",

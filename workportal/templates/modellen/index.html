@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% block title %}3D-viewer{% endblock %}
 {% block content %}
 <div class="pagehead"><div><h1>3D-viewer</h1><p>STEP, IGES, STL, OBJ en 3MF bekijken, doorsnijden en meten</p></div>
@@ -47,4 +48,5 @@
   show();
 })();
 </script>
+{{ logboek(log, 'uploads en verwijderde modellen, alle projecten, orders en tickets') }}
 {% endblock %}

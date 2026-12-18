@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 
 from .db import query, execute
 from .permissions import require, can, LEZEN, BEWERKEN, BEHEER
-from .util import now_iso, audit, files_for, save_uploads, delete_file, to_float
+from .util import now_iso, audit, files_for, save_uploads, delete_file, to_float, history
 
 bp = Blueprint("kennis", __name__, url_prefix="/kennis")
 
@@ -41,7 +41,7 @@ def index():
     articles = query(sql, params)
     cats = [r["category"] for r in query("SELECT DISTINCT category FROM articles WHERE category IS NOT NULL ORDER BY category")]
     tools = [t for t in TOOLS if not q or q.lower() in (t["title"] + t["text"]).lower()]
-    return render_template("kennis/index.html", articles=articles, cats=cats, cat=cat, q=q, tools=tools)
+    return render_template("kennis/index.html", log=history("article", limit=100), articles=articles, cats=cats, cat=cat, q=q, tools=tools)
 
 
 @bp.route("/motor")
@@ -85,7 +85,7 @@ def bends():
 def article(aid):
     a = query("SELECT a.*, u.name AS author FROM articles a LEFT JOIN users u ON u.id = a.created_by WHERE a.id = ?",
               (aid,), one=True) or abort(404)
-    return render_template("kennis/article.html", a=a, files=files_for("article", aid))
+    return render_template("kennis/article.html", a=a, files=files_for("article", aid), history=history("article", aid))
 
 
 @bp.route("/artikel/nieuw", methods=["GET", "POST"])
@@ -109,7 +109,7 @@ def edit(aid=None):
         save_uploads("article", aid)
         for fid in request.form.getlist("remove_file"):
             delete_file(int(fid))
-        audit("opgeslagen", "article", aid, _f("title"))
+        audit("artikel opgeslagen", "article", aid, _f("title"))
         flash("Artikel opgeslagen.", "ok")
         return redirect(url_for("kennis.article", aid=aid))
     cats = [r["category"] for r in query("SELECT DISTINCT category FROM articles WHERE category IS NOT NULL ORDER BY category")]
@@ -119,10 +119,11 @@ def edit(aid=None):
 @bp.route("/artikel/<int:aid>/verwijderen", methods=["POST"])
 @require("kennis_schrijven", BEHEER)
 def delete(aid):
+    a = query("SELECT title FROM articles WHERE id = ?", (aid,), one=True)
     for f in files_for("article", aid):
         delete_file(f["id"])
     execute("DELETE FROM articles WHERE id = ?", (aid,))
-    audit("verwijderd", "article", aid)
+    audit("artikel verwijderd", "article", aid, a["title"] if a else None)
     flash("Artikel verwijderd.", "ok")
     return redirect(url_for("kennis.index"))
 
@@ -161,7 +162,7 @@ def tools():
         d = dict(r)
         d["link_label"] = _link_label(r)[0]
         recent.append(d)
-    return render_template("kennis/rekentools.html", tab=tab, saved=saved, projects=projects, tickets=tickets, recent=recent,
+    return render_template("kennis/rekentools.html", log=history("calc_save", limit=100), tab=tab, saved=saved, projects=projects, tickets=tickets, recent=recent,
                            KINDS=CALC_KINDS)
 
 
@@ -187,9 +188,11 @@ def calc_save():
         execute("UPDATE calc_saves SET kind=?, title=?, inputs=?, results=?, project_id=?, ticket_id=?, updated_at=? WHERE id=?",
                 (kind, title, json.dumps(js.get("inputs") or {}), json.dumps(results), pid, tid, now, row["id"]))
         cid = row["id"]
+        audit("berekening bijgewerkt", "calc_save", cid, f"{CALC_KINDS[kind]}: {title}")
     else:
         cid = execute("INSERT INTO calc_saves (kind, title, inputs, results, project_id, ticket_id, created_by, created_at)"
                       " VALUES (?,?,?,?,?,?,?,?)", (kind, title, json.dumps(js.get("inputs") or {}), json.dumps(results), pid, tid, g.user["id"], now))
+        audit("berekening opgeslagen", "calc_save", cid, f"{CALC_KINDS[kind]}: {title}")
     r = query("SELECT * FROM calc_saves WHERE id = ?", (cid,), one=True)
     label, obj = _link_label(r)
     link_url = None
@@ -220,6 +223,7 @@ def calc_delete(cid):
     if r["created_by"] != g.user["id"] and not g.user["is_admin"]:
         abort(403)
     execute("DELETE FROM calc_saves WHERE id = ?", (cid,))
+    audit("berekening verwijderd", "calc_save", cid, f"{CALC_KINDS.get(r['kind'], '')}: {r['title'] or ''}")
     flash("Berekening verwijderd.", "ok")
     from .util import safe_path
     return redirect(safe_path(request.form.get("terug"), url_for("kennis.tools")))

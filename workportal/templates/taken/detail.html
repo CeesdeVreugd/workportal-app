@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "taken/_form.html" import taskfields %}
 {% block title %}{{ t.title }} – Taken{% endblock %}
 {% block content %}
@@ -58,10 +59,5 @@
 </section>
 {% endif %}
 
-{% if log %}
-<section class="card">
-  <div class="card-head"><h2>Geschiedenis</h2></div>
-  <div class="tklog">{% for l in log %}<div><span class="muted small">{{ l.created_at|dt }} · {{ l.who or 'onbekend' }}</span> — {{ l.action }}{% if l.to_name %} {{ 'aan' if l.action == 'doorgegeven' else 'voor' }} {{ l.to_name }}{% endif %}{% if l.note %}: <i>{{ l.note }}</i>{% endif %}</div>{% endfor %}</div>
-</section>
-{% endif %}
+{{ logboek(log) }}
 {% endblock %}

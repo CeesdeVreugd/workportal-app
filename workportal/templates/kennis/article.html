@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% from "partials/macros.html" import photos %}
 {% block title %}{{ a.title }}{% endblock %}
 {% block content %}
@@ -8,5 +9,6 @@
   <div class="actions">{% if can('kennis_schrijven', 2) %}<a class="btn primary" href="{{ url_for('kennis.edit', aid=a.id) }}">{{ icon('edit') }}Bewerken</a>{% endif %}</div></div>
 <article class="card prose" style="max-width:860px">{{ a.body }}</article>
 {% if files %}<section class="card" style="max-width:860px"><h2>Foto's &amp; bijlagen</h2>{{ photos(files) }}</section>{% endif %}
+<div style="max-width:860px">{{ logboek(history) }}</div>
 {% if can('kennis_schrijven', 3) %}<form method="post" action="{{ url_for('kennis.delete', aid=a.id) }}" data-confirm="Artikel verwijderen?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm">Artikel verwijderen</button></form>{% endif %}
 {% endblock %}

@@ -296,6 +296,9 @@ def detail(tid):
         execute("UPDATE tasks SET seen_at = ? WHERE id = ?", (now_iso(), tid))
     log = query("SELECT l.*, u.name AS who, v.name AS to_name FROM task_log l LEFT JOIN users u ON u.id = l.user_id"
                 " LEFT JOIN users v ON v.id = l.to_user WHERE l.task_id = ? ORDER BY l.id DESC", (tid,))
+    log = [{"at": l["created_at"], "who": l["who"],
+            "text": (l["action"][:1].upper() + l["action"][1:]) + (f" {'aan' if l['action'] == 'doorgegeven' else 'voor'} {l['to_name']}" if l["to_name"] else "")
+            + (f": {l['note']}" if l["note"] else "")} for l in log]
     custom = local(t["remind_at"]).strftime("%Y-%m-%dT%H:%M") \
         if t["remind_at"] else ""
     return render_template("taken/detail.html", t=_decorate([t])[0], log=log, staff=_staff(), REMIND_OPTS=REMIND_OPTS,

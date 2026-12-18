@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
-{% block title %}Leidingen, pompen &amp; CIP{% endblock %}
+{% from "partials/logboek.html" import logboek %}
+{% block title %}Leidingen, pompen &amp; CIP{{ logboek(log, 'opgeslagen en verwijderde berekeningen') }}
+{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="{{ url_for('kennis.index') }}">Kenniscentrum</a> / leidingen, pompen &amp; CIP</div>
 <div class="pagehead"><div><h1>Leidingen, pompen &amp; CIP</h1><p>Leidinginhoud, snelheden, pompkeuze en reinigen. Rekent direct terwijl je typt.</p></div></div>
