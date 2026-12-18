@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% set ANNOT_STATUS = STATUS_LABEL %}
 {% block title %}Aantekeningen {{ p.number }}{% endblock %}
 {% block content %}
@@ -15,4 +16,5 @@
   <div class="rows">{% for a in done_rows %}{% include "werk/_annot_row.html" %}{% endfor %}</div></section>{% endif %}
 {% if sp_ok %}<section class="card"><p class="small muted" style="margin:0">Bij elke wijziging wordt <b>{{ pdf_name }}</b> bijgewerkt in de projectmap onder <b>3 Documenten / 2 …</b>.</p>
   {% if can_edit and rows %}<form method="post" action="{{ url_for(B ~ '.annot_sp', pid=p.id) }}" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm">Nu opnieuw in SharePoint zetten</button></form>{% endif %}</section>{% endif %}
+{{ logboek(log, 'aangemaakt, gewijzigd, status, verwijderd en naar SharePoint') }}
 {% endblock %}

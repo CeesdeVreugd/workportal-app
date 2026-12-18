@@ -1020,6 +1020,9 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V262 (2.29.2)
+- Aantekeningen: **logboek** onder het overzicht (alle aantekeningen van het project/de order) en onder elke aantekening (alleen die aantekening): aangemaakt, gewijzigd (welke onderdelen: titel, tekst, afbeelding, status van → naar, toegewezen aan), status gewijzigd (met de CADdossier-vraag), verwijderd en naar SharePoint gezet.
+
 ## V261 (2.29.1)
 - Verkoopfacturen: bij het klaarzetten van een factuur voor een **service/onderhoud-order** (ordertype uit Komdex, of een serviceticket aan de order) met een **afgetekende werkbon** vraagt WorkPortal of de werkbon mee moet. "Bijvoegen" maakt de werkbon-PDF (in de taal van de klant) en zet hem als bijlage bij de mail; "Niet bijvoegen" sluit de vraag. Ter goedkeuring aanbieden kan pas als de vraag beantwoord is. Beide keuzes komen in het logboek.
 - Migratie 61: sales_invoices.werkbon_answer.

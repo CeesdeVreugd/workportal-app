@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/logboek.html" import logboek %}
 {% block title %}Aantekening {{ a.number }} · {{ p.number }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="{{ url_for(B ~ '.index') }}">{{ K.plural }}</a> / <a href="{{ url_for(B ~ '.detail', pid=p.id) }}">{{ p.number }}</a> / <a href="{{ url_for(B ~ '.annot_index', pid=p.id) }}">Aantekeningen</a> / {{ a.number }}</div>
@@ -51,4 +52,5 @@
     {% endif %}
   </div>
 </div>
+{{ logboek(log, 'van aantekening ' ~ a.number) }}
 {% endblock %}

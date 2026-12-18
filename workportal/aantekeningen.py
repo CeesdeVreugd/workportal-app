@@ -155,6 +155,28 @@ def _notify(user_id, p, a, title, body):
 
 # ---------------------------------------------------------------- routes
 
+def annot_log(pid, number=None):
+    """Logboek van de aantekeningen van een project/order, of van één aantekening (op nummer)."""
+    from .util import history
+    where = "a.entity = 'project' AND a.entity_id = ? AND a.action LIKE 'aantekening%'"
+    params = [pid]
+    if number is not None:
+        where += " AND a.details LIKE ?"
+        params.append(f"{number}:%")
+    out = []
+    for r in history(None, where=where, params=params):
+        act = {"aantekening": "aangemaakt", "aantekening status": "status gewijzigd"}.get(r["action"], r["action"].replace("aantekening ", "", 1))
+        num, _, det = (r["details"] or "").partition(":")
+        if not num.strip().isdigit():   # bijv. naar SharePoint: geen nummer
+            text = r["action"][:1].upper() + r["action"][1:] + (f": {r['details']}" if r["details"] else "")
+        else:
+            det = det.strip()
+            text = (act[:1].upper() + act[1:]) if number is not None else f"Aantekening {num.strip()} {act}"
+            text += f": {det}" if det else ""
+        out.append({"at": r["created_at"], "who": r["who"], "text": text})
+    return out
+
+
 @bp.route("/<int:pid>/aantekeningen")
 def annot_index(pid):
     p = _row(pid)
@@ -162,7 +184,7 @@ def annot_index(pid):
     if r:
         return r
     _need_read(p)
-    return render_template("werk/aantekeningen.html", K=KINDS[BP_OF_KIND[p["kind"]]], B=request.blueprint, p=p,
+    return render_template("werk/aantekeningen.html", K=KINDS[BP_OF_KIND[p["kind"]]], B=request.blueprint, p=p, log=annot_log(pid),
                            rows=annotations_for(pid), STATUS_LABEL=STATUS_LABEL, can_edit=_can_edit(p),
                            sp_ok=bool(sp_on() and p["sp_item_id"] and not p["sp_missing"]), pdf_name=pdf_name(p))
 
@@ -224,6 +246,16 @@ def annot_edit(pid, aid=None):
                     (v["title"], v["body"], image_id, v["status"], v["assigned_to"], a["due_date"],
                      v["done_note"] if v["status"] == "afgerond" else a["done_note"], done[0], done[1], now, aid))
             new_id = aid
+            ch = [n for n, k in (("titel", "title"), ("tekst", "body")) if (v[k] or "") != (a[k] or "")]
+            if image_id != a["image_file_id"]:
+                ch.append("afbeelding")
+            if v["status"] != a["status"]:
+                ch.append(f"status {STATUS_LABEL.get(a['status'], a['status'])} → {STATUS_LABEL.get(v['status'], v['status'])}")
+            if (v["assigned_to"] or None) != (a["assigned_to"] or None):
+                who = query("SELECT name FROM users WHERE id = ?", (v["assigned_to"],), one=True) if v["assigned_to"] else None
+                ch.append(f"toegewezen aan {who['name']}" if who else "niet meer toegewezen")
+            if ch:
+                audit("aantekening gewijzigd", "project", pid, f"{a['number']}: {', '.join(ch)}"[:300])
             if v["assigned_to"] and v["assigned_to"] != a["assigned_to"]:
                 _notify(v["assigned_to"], p, a, f"Actie voor jou: {p['number']} – aantekening {a['number']}",
                         f"{g.user['name']} heeft aantekening {a['number']} ‘{v['title']}’ bij {p['number']} {p['name']} aan jou toegewezen.")
@@ -237,7 +269,7 @@ def annot_edit(pid, aid=None):
                               v["done_note"] if v["status"] == "afgerond" else None,
                               now if v["status"] == "afgerond" else None, g.user["id"] if v["status"] == "afgerond" else None,
                               g.user["id"], now))
-            audit("aantekening", "project", pid, f"{n}: {v['title']}"[:120])
+            audit("aantekening aangemaakt", "project", pid, f"{n}: {v['title']}"[:120])
             if v["assigned_to"]:
                 _notify(v["assigned_to"], p, {"id": new_id}, f"Actie voor jou: {p['number']} – aantekening {n}",
                         f"{g.user['name']} heeft een aantekening ‘{v['title']}’ bij {p['number']} {p['name']} aan jou toegewezen.")
@@ -260,7 +292,7 @@ def annot_view(pid, aid):
     nav = query("SELECT id, number FROM project_annotations WHERE project_id = ? ORDER BY number", (pid,))
     ids = [x["id"] for x in nav]
     i = ids.index(aid)
-    return render_template("werk/aantekening.html", K=KINDS[BP_OF_KIND[p["kind"]]], B=request.blueprint, p=p, a=a,
+    return render_template("werk/aantekening.html", K=KINDS[BP_OF_KIND[p["kind"]]], B=request.blueprint, p=p, a=a, log=annot_log(pid, a["number"]),
                            STATUS_LABEL=STATUS_LABEL, can_edit=_can_edit(p), can_status=_can_status(p, a),
                            prev_id=ids[i - 1] if i > 0 else None, next_id=ids[i + 1] if i + 1 < len(ids) else None,
                            count=len(ids))
@@ -338,5 +370,7 @@ def annot_sp(pid):
     if not _can_edit(p):
         abort(403)
     res = sync_sharepoint(p)
+    if res:
+        audit("aantekeningen naar SharePoint" if res[0] else "aantekeningen naar SharePoint mislukt", "project", pid, str(res[1])[:200])
     flash(res[1] if res else "Dit project heeft geen gekoppelde SharePoint-map.", "ok" if res and res[0] else "error")
     return redirect(werk_url("annot_index", p, pid=pid))

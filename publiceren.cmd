@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V261: vraag om afgetekende werkbon bij te voegen bij service/onderhoud-factuur"
+set "OMSCHRIJVING=WorkPortal V262: logboek bij aantekeningen"
 
 echo.
 echo ============================================
