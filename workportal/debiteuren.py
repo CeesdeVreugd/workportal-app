@@ -2039,6 +2039,42 @@ def _notify_many(conn, ids, title, body, url, skip=None):
             print(f"[WorkPortal] Melding factuur verzenden: {exc}", flush=True)
 
 
+SERVICE_TYPES = ("service / onderhoud", "service/onderhoud", "service", "onderhoud", "so")
+
+
+def is_service_order(conn, project_id):
+    """Is de order van deze factuur een service/onderhoud-order (ordertype uit Komdex)?"""
+    if not project_id:
+        return False
+    p = conn.execute("SELECT order_type FROM projects WHERE id = ?", (project_id,)).fetchone()
+    t = re.sub(r"\s+", " ", (p["order_type"] or "") if p else "").strip().lower()
+    return bool(t) and (t in SERVICE_TYPES or "service" in t or "onderhoud" in t)
+
+
+def signed_werkbonnen(conn, s):
+    """Afgetekende werkbonnen (bezoeken met handtekening) bij de order van een service/onderhoud-factuur.
+    Ook als het ordertype onbekend is maar er een serviceticket aan de order hangt, telt het als service."""
+    if not s["project_id"]:
+        return []
+    rows = conn.execute("SELECT v.id AS vid, v.date, v.signed_name, v.signed_at, t.id AS tid, t.number AS ticket_no, t.title"
+                        " FROM visits v JOIN tickets t ON t.id = v.ticket_id"
+                        " WHERE t.project_id = ? AND v.signed_at IS NOT NULL ORDER BY v.date, v.id", (s["project_id"],)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def werkbon_question(conn, s):
+    """Werkbonnen om naar te vragen bij het klaarzetten; leeg als het geen service is, er geen is, of de vraag al beantwoord is."""
+    if s["send_state"] != "klaarzetten" or s["werkbon_answer"]:
+        return []
+    wb = signed_werkbonnen(conn, s)
+    if not wb:
+        return []
+    from .util import files_for
+    have = {f["filename"] for f in files_for("sales_invoice", s["id"], "send_extra")}
+    wb = [w for w in wb if not any(w["ticket_no"] in h and w["date"] in h for h in have)]
+    return wb
+
+
 def start_sending(conn, sid, uid=None, notify=True):
     """Factuur op 'klaarzetten' zetten (nieuw uit het DigiDossier, of met de hand) en de klaarzetters een melding sturen."""
     inv = conn.execute("SELECT * FROM sales_invoices WHERE id = ?", (sid,)).fetchone()
@@ -2266,9 +2302,42 @@ def send_one(sid):
                 _send_log(conn, sid, f"Bijlage verwijderd: {row['filename'] if 'filename' in row.keys() else ''}".rstrip(": "), uid)
                 conn.commit()
                 flash("Bijlage verwijderd.", "ok")
+        elif act in ("werkbon_ja", "werkbon_nee"):
+            if s["send_state"] != "klaarzetten" or not may_edit:
+                abort(400)
+            if act == "werkbon_nee":
+                conn.execute("UPDATE sales_invoices SET werkbon_answer = 'nee' WHERE id = ?", (sid,))
+                _send_log(conn, sid, "Afgetekende werkbon niet bijgevoegd", uid)
+                conn.commit()
+                return redirect(url_for("debiteuren.send_one", sid=sid))
+            pick = {int(v) for v in request.form.getlist("vid") if v.isdigit()}
+            from .service import _werkbon
+            done = []
+            for w in signed_werkbonnen(conn, s):
+                if w["vid"] not in pick:
+                    continue
+                try:
+                    pdf, fname = _werkbon(w["tid"], w["vid"])
+                except Exception as exc:  # noqa: BLE001
+                    flash(f"Werkbon {w['ticket_no']} ({w['date']}) kon niet gemaakt worden: {exc}", "error")
+                    continue
+                save_bytes("sales_invoice", sid, pdf, fname, kind="send_extra", mime="application/pdf")
+                done.append(fname)
+            if done:
+                conn.execute("UPDATE sales_invoices SET werkbon_answer = 'ja' WHERE id = ?", (sid,))
+                _send_log(conn, sid, "Afgetekende werkbon bijgevoegd: " + ", ".join(done), uid)
+                flash("Werkbon bijgevoegd: " + ", ".join(done) + ".", "ok")
+            elif not pick:
+                flash("Vink de werkbon aan die je wilt bijvoegen, of kies Niet bijvoegen.", "error")
+            conn.commit()
+            return redirect(url_for("debiteuren.send_one", sid=sid))
         elif act == "aanbieden":
             if s["send_state"] != "klaarzetten":
                 abort(400)
+            if werkbon_question(conn, query("SELECT * FROM sales_invoices WHERE id = ?", (sid,), one=True)):
+                flash("Er is een afgetekende werkbon bij deze service-order. Geef eerst aan of hij bij de factuur moet.", "error")
+                conn.commit()
+                return redirect(url_for("debiteuren.send_one", sid=sid) + "#werkbon")
             if not appr:
                 flash("Er zijn nog geen goedkeurders ingesteld (Verkoopfacturen › Nieuwe facturen › Instellingen).", "error")
                 return redirect(url_for("debiteuren.send_one", sid=sid))
@@ -2374,7 +2443,8 @@ def send_one(sid):
     extras = files_for("sales_invoice", sid, "send_extra")
     log = list(reversed(invoice_log(sid)))
     names = {r["id"]: r["name"] for r in query("SELECT id, name FROM users")}
-    return render_template("debiteuren/verzend.html", s=s, extras=extras, log=log, SEND_STATES=SEND_STATES, may_edit=may_edit,
+    wbq = werkbon_question(conn, s)
+    return render_template("debiteuren/verzend.html", s=s, extras=extras, log=log, wbq=wbq, service_order=is_service_order(conn, s["project_id"]), SEND_STATES=SEND_STATES, may_edit=may_edit,
                            may_approve=may_approve, is_appr=is_appr, appr_names=[names.get(a, "?") for a in appr], appr=appr,
                            prep_name=names.get(s["send_prepared_by"]), sender=sender(), fixed_cc=send_cc_fixed(), preview=_mail_preview(s), got=approvals_of(s), names=names,
                            rel=invoice_relation(get_db(), s), rcpt=invoice_recipient(get_db(), s))

@@ -29,6 +29,20 @@
   </section>
   <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
   {% if st == 'klaarzetten' %}
+  {% if wbq and editable %}
+  <form method="post" class="card wbq" id="werkbon" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ icon('file') }} Afgetekende werkbon bijvoegen?</h2>
+    <p class="small muted" style="margin:2px 0 10px">{{ 'Dit is een service/onderhoud-order' if service_order else 'Bij deze order hoort een serviceticket' }} en er {{ 'is een afgetekende werkbon' if wbq|length == 1 else 'zijn afgetekende werkbonnen' }}. Wil je {{ 'hem' if wbq|length == 1 else 'ze' }} als bijlage met de factuur meesturen?</p>
+    {% for w in wbq %}<label class="check"><input type="checkbox" name="vid" value="{{ w.vid }}" checked>
+      <span>Ticket {{ w.ticket_no }} · bezoek {{ w.date|date }} · getekend door {{ w.signed_name or '?' }}{% if w.title %} <span class="muted">({{ w.title }})</span>{% endif %}
+      · <a href="{{ url_for('service.werkbon', tid=w.tid, vid=w.vid) }}" target="_blank" rel="noopener">bekijken</a></span></label>{% endfor %}
+    <div class="actions" style="margin-top:10px">
+      <button class="btn primary" name="action" value="werkbon_ja">{{ icon('plus') }}Bijvoegen</button>
+      <button class="btn ghost" name="action" value="werkbon_nee">Niet bijvoegen</button>
+    </div>
+  </form>
+  {% endif %}
   <form method="post" enctype="multipart/form-data" class="card form" data-no-draft>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="card-head"><h2>Mail aan de klant</h2><span class="small muted">van {{ sender }}</span></div>

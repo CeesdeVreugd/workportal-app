@@ -1050,6 +1050,10 @@ MIGRATIONS = [
         WHERE s.send_log IS NOT NULL AND json_valid(s.send_log) AND json_extract(j.value, '$.text') IS NOT NULL
         ORDER BY s.id, j.key;
     """,
+    # 61 - verkoopfacturen: vraag om de afgetekende werkbon bij te voegen (service/onderhoud): NULL = nog niet beantwoord, 'ja', 'nee'
+    """
+    ALTER TABLE sales_invoices ADD COLUMN werkbon_answer TEXT;
+    """,
 ]
 
 

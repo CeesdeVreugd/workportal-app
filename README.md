@@ -1020,6 +1020,10 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V261 (2.29.1)
+- Verkoopfacturen: bij het klaarzetten van een factuur voor een **service/onderhoud-order** (ordertype uit Komdex, of een serviceticket aan de order) met een **afgetekende werkbon** vraagt WorkPortal of de werkbon mee moet. "Bijvoegen" maakt de werkbon-PDF (in de taal van de klant) en zet hem als bijlage bij de mail; "Niet bijvoegen" sluit de vraag. Ter goedkeuring aanbieden kan pas als de vraag beantwoord is. Beide keuzes komen in het logboek.
+- Migratie 61: sales_invoices.werkbon_answer.
+
 ## V260 (2.29.0)
 - **Logboek in alle modules**, met één opmaak (partials/logboek.html): datum en naam links, tekst rechts; op de telefoon onder elkaar, lange teksten (mailadressen) breken netjes af; na 15 regels "Alles tonen".
   - Nieuw: Relaties (wijzigingen met welke velden, locaties, contactpersonen, installaties), Calculatie (aangemaakt, statuswijziging, opslaan – één regel per persoon per half uur), Nacalculatie (alle imports van de order, opmerkingen, calculatie-Excel), Kenniscentrum (artikelen en rekentools), 3D-viewer (uploads en verwijderingen), Komdex-koppeling in Beheer > DC01 (orderbonnen, na-calculaties, nieuwe ordermappen, relatielijst).
