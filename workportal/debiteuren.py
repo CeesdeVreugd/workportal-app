@@ -1597,6 +1597,33 @@ def toggle_no_dunning(sid):
     return redirect(_safe_next(request.form.get("next")) or url_for("debiteuren.detail", sid=sid))
 
 
+@bp.route("/<int:sid>/uitlezen", methods=["POST"])
+@require("debiteuren", BEWERKEN)
+def reread(sid):
+    """Opgeslagen factuur-PDF opnieuw uitlezen (bijv. na het omzetten van de factuur naar een andere klant)."""
+    inv = query("SELECT * FROM sales_invoices WHERE id = ?", (sid,), one=True) or abort(404)
+    if not inv["pdf_file_id"]:
+        flash("Er is nog geen factuur-PDF om uit te lezen.", "error")
+        return redirect(url_for("debiteuren.detail", sid=sid))
+    from .util import upload_dir
+    conn = get_db()
+    before = inv["customer_id"], inv["customer_name"]
+    reparse(conn, [sid], upload_dir())
+    _send_log(conn, sid, "Factuur-PDF opnieuw uitgelezen", g.user["id"])
+    conn.commit()
+    after = query("SELECT s.customer_id, s.customer_name, s.pdf_json, c.name AS cname FROM sales_invoices s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.id = ?", (sid,), one=True)
+    try:
+        pdfname = json.loads(after["pdf_json"] or "{}").get("customer")
+    except ValueError:
+        pdfname = None
+    if (after["customer_id"], after["customer_name"]) != before:
+        flash(f"Opnieuw uitgelezen: klant is nu {after['cname'] or after['customer_name']}.", "ok")
+    else:
+        flash("Opnieuw uitgelezen. " + (f"Klant volgens de PDF: {pdfname}." if pdfname else "Op de PDF is geen factuuradres gevonden.")
+              + " Staat de oude klant nog op de PDF, laat de PDF dan opnieuw ophalen (Beheer › DC01 › Facturen).", "ok")
+    return redirect(url_for("debiteuren.detail", sid=sid))
+
+
 @bp.route("/<int:sid>/betaald", methods=["POST"])
 @require("debiteuren", BEWERKEN)
 def mark_paid(sid):

@@ -11,6 +11,9 @@
     <div class="crumbs"><a href="{{ url_for('debiteuren.index') }}">{{ icon('back') }}Verkoopfacturen</a></div>
     <h1>{{ cname }} · {{ s.number }}</h1>
     <p>{% if s.customer_id %}<a href="{{ url_for('klanten.customer', cid=s.customer_id) }}">Relatie openen</a> · {% endif %}{% if s.debtor_no %}debiteur {{ s.debtor_no }} · {% endif %}factuurdatum {{ s.invoice_date|date if s.invoice_date else '–' }}{% if s.attn %} · t.a.v. {{ s.attn }}{% endif %}</p>
+    {% set pj = (s.pdf_json|fromjson or {}) if s.pdf_json else {} %}
+    {% if s.pdf_file_id %}<p class="small muted" style="margin-top:2px">Volgens de factuur-PDF: {{ pj.get('customer') or 'klant niet gevonden' }}{% if pj.get('order_no') %} · order {{ pj.get('order_no') }}{% endif %}
+      {% if can('debiteuren', 2) %}<form method="post" action="{{ url_for('debiteuren.reread', sid=s.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn">PDF opnieuw uitlezen</button></form>{% endif %}</p>{% endif %}
   </div>
   <div class="actions"><span class="stchips row">
     {% if s.status == 'betaald' %}<span class="stchip lg" style="--c:#1E7A3C">Betaald</span>

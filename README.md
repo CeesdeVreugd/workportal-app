@@ -1020,6 +1020,9 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V264 (2.29.4)
+- Verkoopfacturen: op de factuurkaart staat onder de klant wat de factuur-PDF zegt (klant op het factuuradres, ordernummer), met een knop **PDF opnieuw uitlezen**. Daarmee wordt een omgezette factuur direct bijgewerkt, zonder te wachten op de planner.
+
 ## V263 (2.29.3)
 - Verkoopfacturen: is een factuur omgezet naar een andere klant (zelfde nummer, nieuwe PDF), dan volgt WorkPortal de PDF: klant (factuuradres) en ordernummer worden aangepast, het oude SnelStart-klantnummer vervalt. Staat de factuur nog bij klaarzetten of goedkeuren, dan wordt de mail opnieuw klaargezet voor de nieuwe klant (goedkeuring vervalt). Was hij al verzonden, dan komt er een waarschuwing in het logboek.
 - Herkenning versie 10: alle factuur-PDF's worden na de update één keer opnieuw uitgelezen, zodat al omgezette facturen meteen goed staan.
