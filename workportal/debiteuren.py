@@ -563,13 +563,28 @@ def apply_info(conn, inv, info):
     """Gegevens uit de factuur-PDF opslaan. Klant: herkend op naam, anders de klant van de order uit 'Onze ref.'.
     Datums/bedrag alleen waar SnelStart/Excel nog niets gaf."""
     pid = inv["project_id"]
+    switched = None
+    # factuur omgezet naar een andere klant/order (zelfde nummer, nieuwe PDF): de PDF is leidend
+    if info.get("order_no") and inv["order_no"] and str(info["order_no"]).strip() != str(inv["order_no"]).strip():
+        pr = conn.execute("SELECT id FROM projects WHERE number = ?", (info["order_no"],)).fetchone()
+        pid = pr["id"] if pr else None
+        conn.execute("UPDATE sales_invoices SET order_no = ?, project_id = ? WHERE id = ?", (info["order_no"], pid, inv["id"]))
     if not pid and info.get("order_no"):
         pr = conn.execute("SELECT id FROM projects WHERE number = ?", (info["order_no"],)).fetchone()
         pid = pr["id"] if pr else None
+    if info.get("customer") and inv["customer_id"] and not _is_customer(conn, inv["customer_id"], info["customer"]):
+        new_cid = _match_customer(conn, None, info["customer"])
+        old = conn.execute("SELECT name FROM customers WHERE id = ?", (inv["customer_id"],)).fetchone()
+        switched = (old["name"] if old else inv["customer_name"], info["customer"], new_cid)
+        conn.execute("UPDATE sales_invoices SET customer_id = ?, customer_name = ?, debtor_no = NULL WHERE id = ?",
+                     (new_cid, info["customer"], inv["id"]))
+        inv = conn.execute("SELECT * FROM sales_invoices WHERE id = ?", (inv["id"],)).fetchone()
     cid = inv["customer_id"] or (_match_customer(conn, inv["debtor_no"], info.get("customer")) if info.get("customer") or inv["debtor_no"] else None)
     if not cid and pid:
         pr = conn.execute("SELECT customer_id FROM projects WHERE id = ?", (pid,)).fetchone()
         cid = pr["customer_id"] if pr else None
+        if cid and info.get("customer") and not _is_customer(conn, cid, info["customer"]):
+            cid = None   # de klant van de order is niet de klant op de factuur
     # bedrag eerder uit de PDF gehaald (en sindsdien niet door SnelStart/Excel gezet): mag door een betere uitlezing vervangen worden
     try:
         old_pdf_amt = json.loads(inv["pdf_json"] or "{}").get("amount") if "pdf_json" in inv.keys() else None
@@ -594,9 +609,40 @@ def apply_info(conn, inv, info):
                      " AND IFNULL(status_source, 'verzonden') = 'verzonden'", (inv["id"],))
     # betaald gemeld voordat het bedrag bekend was: betaald = factuurbedrag
     conn.execute("UPDATE sales_invoices SET paid = amount WHERE id = ? AND status = 'betaald' AND paid IS NULL AND amount IS NOT NULL", (inv["id"],))
+    if switched:
+        _customer_switched(conn, inv["id"], *switched)
 
 
-PARSE_VERSION = "9"
+def _is_customer(conn, cid, name):
+    """Hoort deze naam (van de factuur-PDF) bij deze relatie? (naam of verkorte naam, met en zonder rechtsvorm)"""
+    from .sharepoint import norm
+    from .relaties import name_key
+    r = conn.execute("SELECT name, short_name FROM customers WHERE id = ?", (cid,)).fetchone()
+    if not r:
+        return False
+    for fn in (norm, name_key):
+        k = fn(name)
+        if k and k in (fn(r["name"] or ""), fn(r["short_name"] or "")):
+            return True
+    return False
+
+
+def _customer_switched(conn, sid, old_name, new_name, new_cid):
+    """De factuur staat volgens de nieuwe PDF op een andere klant: vastleggen en het verzenden opnieuw laten klaarzetten."""
+    s = conn.execute("SELECT * FROM sales_invoices WHERE id = ?", (sid,)).fetchone()
+    _send_log(conn, sid, f"Klant gewijzigd volgens de factuur-PDF: {old_name or '?'} → {new_name}"
+              + ("" if new_cid else " (nog niet gevonden in de relaties)"))
+    if s["send_state"] in ("klaarzetten", "goedkeuren"):
+        to, subj, body = _send_defaults(conn, s)
+        conn.execute("UPDATE sales_invoices SET send_state = 'klaarzetten', send_to = ?, send_subject = ?, send_body = ?, send_approvals = NULL,"
+                     " send_note = NULL, werkbon_answer = NULL WHERE id = ?", (to, subj, body, sid))
+        _send_log(conn, sid, "Mail opnieuw klaargezet voor de nieuwe klant" + (f" (aan {to})" if to else " (geen factuur-e-mail gevonden)")
+                  + (", goedkeuring vervallen" if s["send_state"] == "goedkeuren" else ""))
+    elif s["send_state"] == "verzonden":
+        _send_log(conn, sid, "Let op: deze factuur was al verzonden naar " + (s["send_to"] or "de oude klant"))
+
+
+PARSE_VERSION = "10"   # 10: klant/order volgen de PDF als de factuur is omgezet
 
 
 def reparse(conn, ids=None, upload_dir=None):
