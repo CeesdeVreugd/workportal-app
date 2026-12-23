@@ -1054,6 +1054,10 @@ MIGRATIONS = [
     """
     ALTER TABLE sales_invoices ADD COLUMN werkbon_answer TEXT;
     """,
+    # 62 - getal op het app-icoon (telefoon): welke openstaande acties meetellen, per gebruiker (JSON-lijst; leeg = standaard)
+    """
+    ALTER TABLE users ADD COLUMN badge_sources TEXT;
+    """,
 ]
 
 

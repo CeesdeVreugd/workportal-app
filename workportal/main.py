@@ -1,11 +1,12 @@
 import io
+import json
 import os
-from flask import Blueprint, render_template, request, g, send_file, abort, jsonify, url_for
+from flask import Blueprint, render_template, request, g, send_file, abort, jsonify, url_for, flash, redirect
 
 from .db import query, execute, get_db
 from .notify import vapid_keys, push_user
 from .permissions import can
-from .util import file_path, now_iso, now_utc, iso, to_int
+from .util import file_path, now_iso, now_utc, iso, to_int, audit
 
 bp = Blueprint("main", __name__)
 
@@ -101,7 +102,32 @@ def search():
 def account():
     devices = query("SELECT * FROM devices WHERE user_id = ? ORDER BY last_used DESC", (g.user["id"],))
     subs = query("SELECT COUNT(*) c FROM push_subscriptions WHERE user_id = ?", (g.user["id"],), one=True)["c"]
-    return render_template("account.html", devices=devices, subs=subs)
+    from . import badge
+    return render_template("account.html", devices=devices, subs=subs, badge_opts=badge.options())
+
+
+@bp.route("/api/badge")
+def api_badge():
+    """Getal voor het app-icoon (navigator.setAppBadge), ook opgevraagd door de service worker bij een pushmelding."""
+    from . import badge
+    if not getattr(g, "user", None):
+        return jsonify({"count": 0})
+    resp = jsonify({"count": badge.count()})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@bp.route("/account/icoon", methods=["POST"])
+def account_badge():
+    from . import badge
+    keys = {k for k, *_ in badge.options()}
+    sel = [k for k in request.form.getlist("src") if k in keys]
+    # keuzes voor modules waar de gebruiker (nu) geen recht op heeft blijven bewaard
+    keep = [k for k in badge.chosen() if k not in keys]
+    execute("UPDATE users SET badge_sources = ? WHERE id = ?", (json.dumps(sel + keep), g.user["id"]))
+    audit("instellingen app-icoon gewijzigd", "user", g.user["id"], ", ".join(sel) or "geen")
+    flash("Opgeslagen. Het getal op het app-icoon wordt bijgewerkt zodra je WorkPortal opent of een melding binnenkomt.", "ok")
+    return redirect(url_for("main.account") + "#icoon")
 
 
 @bp.route("/account/apparaat/<int:did>/verwijderen", methods=["POST"])

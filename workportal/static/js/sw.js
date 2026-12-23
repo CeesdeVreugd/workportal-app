@@ -7,15 +7,24 @@ self.addEventListener("fetch", function () { /* netwerk gaat gewoon door */ });
 self.addEventListener("push", function (event) {
   var data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: "WorkPortal", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(data.title || "WorkPortal", {
+  event.waitUntil(Promise.all([self.registration.showNotification(data.title || "WorkPortal", {
     body: data.body || "",
     icon: "/static/img/wp-round-192.png",
     badge: "/static/img/wp-round-192.png",
     data: { url: data.url || "/" },
     requireInteraction: true,
     vibrate: [300, 150, 300]
-  }));
+  }), updateBadge()]));
 });
+
+// Getal op het app-icoon bijwerken (ook als de app dicht is): openstaande acties van deze gebruiker
+function updateBadge() {
+  if (!self.navigator || !("setAppBadge" in self.navigator)) return Promise.resolve();
+  return fetch("/api/badge", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (js) {
+    if (!js) return;
+    return js.count > 0 ? self.navigator.setAppBadge(js.count) : self.navigator.clearAppBadge();
+  }).catch(function () {});
+}
 
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();

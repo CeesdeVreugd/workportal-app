@@ -127,6 +127,25 @@
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
   }
 
+  // Getal op het app-icoon: openstaande acties (instelbaar bij Mijn account)
+  WP.updateBadge = function () {
+    if (!("setAppBadge" in navigator) || (document.body.getAttribute("data-uid") || "0") === "0") return;
+    fetch("/api/badge", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (js) {
+      if (!js) return;
+      var n = js.count || 0;
+      (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {});
+      var st = document.getElementById("badgestat");
+      if (st) st.textContent = "Nu op het icoon: " + (n || "niets");
+    }).catch(function () {});
+  };
+  WP.updateBadge();
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") WP.updateBadge(); });
+  setInterval(function () { if (document.visibilityState === "visible") WP.updateBadge(); }, 5 * 60 * 1000);
+  (function () {
+    var st = document.getElementById("badgestat");
+    if (st && !("setAppBadge" in navigator)) st.textContent = "Deze browser ondersteunt geen getal op het icoon. Op iPhone: open WorkPortal vanaf het beginscherm.";
+  })();
+
   function urlB64ToUint8Array(base64String) {
     var padding = "=".repeat((4 - base64String.length % 4) % 4);
     var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");

@@ -14,6 +14,19 @@
     </div>
     <p id="pushstat" class="small" style="margin-top:12px"></p>
   </section>
+  <section class="card" id="icoon">
+    <h2>Getal op het app-icoon</h2>
+    <p class="muted small">Op je telefoon toont het WorkPortal-icoon op het beginscherm een getal zolang er openstaande acties zijn. Kies wat meetelt.</p>
+    <form method="post" action="{{ url_for('main.account_badge') }}" data-no-draft>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for key, label, on, n in badge_opts %}
+      <label class="check"><input type="checkbox" name="src" value="{{ key }}"{{ ' checked' if on }}><span>{{ label }} <span class="muted">· nu {{ n }}</span></span></label>
+      {% endfor %}
+      <div class="actions" style="margin-top:10px"><button class="btn primary">Opslaan</button></div>
+    </form>
+    <p class="small" id="badgestat" style="margin-top:10px"></p>
+    <p class="muted small">Werkt op iPhone/iPad (iOS 16.4 of nieuwer) als WorkPortal op het beginscherm staat en meldingen aan staan, en op Android en de pc als WorkPortal als app is geïnstalleerd. Het getal wordt bijgewerkt als je WorkPortal opent en bij elke pushmelding.</p>
+  </section>
   <section class="card">
     <h2>Mijn apparaten</h2>
     <p class="muted small">Elk apparaat heeft een eigen pincode. Verwijder apparaten die je niet meer gebruikt.</p>

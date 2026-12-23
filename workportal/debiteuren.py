@@ -1620,7 +1620,9 @@ def reread(sid):
         flash(f"Opnieuw uitgelezen: klant is nu {after['cname'] or after['customer_name']}.", "ok")
     else:
         flash("Opnieuw uitgelezen. " + (f"Klant volgens de PDF: {pdfname}." if pdfname else "Op de PDF is geen factuuradres gevonden.")
-              + " Staat de oude klant nog op de PDF, laat de PDF dan opnieuw ophalen (Beheer › DC01 › Facturen).", "ok")
+              + " Staat de oude klant nog op de PDF, exporteer de factuur dan opnieuw in het DigiDossier.", "ok")
+    if request.form.get("terug") == "verzenden" and query("SELECT send_state FROM sales_invoices WHERE id = ?", (sid,), one=True)["send_state"]:
+        return redirect(url_for("debiteuren.send_one", sid=sid))
     return redirect(url_for("debiteuren.detail", sid=sid))
 
 

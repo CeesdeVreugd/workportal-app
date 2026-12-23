@@ -1020,6 +1020,14 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V266 (2.30.0)
+- **Getal op het app-icoon** (telefoon, WorkPortal op het beginscherm): aantal openstaande acties. Per gebruiker instelbaar bij Mijn account › Getal op het app-icoon. Keuzes: taken (nieuw/vandaag), inkoopfacturen voor jou, betalingsherinneringen van leveranciers, verkoopfacturen klaarzetten/goedkeuren, herinneringen klaar om te versturen, vervallen verkoopfacturen, nieuwe orders uit Komdex. Standaard: taken, inkoopfacturen voor jou, verkoopfacturen klaarzetten/goedkeuren.
+- Bijgewerkt bij het openen van WorkPortal, elke 5 minuten zolang hij open is, en bij elke pushmelding (ook als de app dicht is). Badging API (navigator.setAppBadge); /api/badge geeft het aantal.
+- Migratie 62: users.badge_sources.
+
+## V265 (2.29.5)
+- Verkoopfacturen: "Volgens de factuur-PDF" met de knop **PDF opnieuw uitlezen** staat nu ook op de verzendpagina (Nieuwe facturen), niet alleen op de factuurkaart.
+
 ## V264 (2.29.4)
 - Verkoopfacturen: op de factuurkaart staat onder de klant wat de factuur-PDF zegt (klant op het factuuradres, ordernummer), met een knop **PDF opnieuw uitlezen**. Daarmee wordt een omgezette factuur direct bijgewerkt, zonder te wachten op de planner.
 

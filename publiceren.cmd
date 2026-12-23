@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V264: knop PDF opnieuw uitlezen op de verkoopfactuur"
+set "OMSCHRIJVING=WorkPortal V266: getal op het app-icoon voor openstaande acties, instelbaar per gebruiker"
 
 echo.
 echo ============================================
