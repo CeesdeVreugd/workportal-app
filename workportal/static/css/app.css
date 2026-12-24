@@ -138,7 +138,9 @@ textarea { padding: 10px 12px; height: auto; min-height: 90px; resize: vertical;
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #D6EAFF; }
 input[readonly] { background: #F7F8FC; }
 .check { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink); cursor: pointer; }
-.check input { width: 20px; height: 20px; accent-color: var(--basic); }
+.check input { width: 20px; height: 20px; min-width: 20px; flex: 0 0 20px; margin: 0; accent-color: var(--basic); }
+.check:has(> span) { align-items: flex-start; }
+.check:has(> span) input { margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; }
@@ -1374,3 +1376,9 @@ section.card, form.card, .card.form { container-type: inline-size; }
   .logbook .lb-who { display: inline; }
   .logbook .lb-who::before { content: " · "; }
 }
+
+/* Vraag om meldingen aan te zetten (telefoon) */
+.pushask { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 14px 16px; max-width: 520px; margin: 0 auto; }
+.pushask b { display: block; margin-bottom: 4px; }
+.pushask p { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.pushask .actions { display: flex; gap: 8px; flex-wrap: wrap; }

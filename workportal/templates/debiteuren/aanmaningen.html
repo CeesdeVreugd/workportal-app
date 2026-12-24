@@ -17,13 +17,13 @@
   <div class="card-head"><div>
     <h2><span class="badge {{ 'b-bad' if l.level == 3 else 'b-warn' if l.level == 2 else 'b-blue' }}">{{ LEVELS[l.level] }}</span> {% if l.customer_id %}<a href="{{ url_for('klanten.customer', cid=l.customer_id) }}">{{ l.cname }}</a>{% else %}{{ l.cname or 'Klant onbekend' }}{% endif %}</h2>
     <div class="small muted">{{ l.invs|length }} factu{{ 'ur' if l.invs|length == 1 else 'ren' }} · open {{ l.total|eur(2) }} · {{ 'automatisch voorstel' if l.auto else 'gemaakt door ' ~ (l.creator or '') }}</div></div>
-    <a class="btn sm" href="{{ url_for('debiteuren.letter_preview', lid=l.id) }}" target="_blank" data-pdf="{{ LEVELS[l.level] }} {{ l.cname }}">{{ icon('pdf') }}Brief bekijken</a></div>
+    <a class="btn sm" href="{{ url_for('debiteuren.letter_preview', lid=l.id) }}" data-pdf="{{ LEVELS[l.level] }} {{ l.cname }}">{{ icon('pdf') }}Brief bekijken</a></div>
   <form method="post" action="{{ url_for('debiteuren.letter_action', lid=l.id) }}" class="form" data-no-draft>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="has_invoices" value="1">
     <div class="tablewrap"><table class="table compact">
       <thead><tr><th class="chk"></th><th>Factuur</th><th class="hide-m">Datum</th><th>Vervalt</th><th class="num">Openstaand</th><th class="hide-m"></th></tr></thead><tbody>
       {% for i in l.invs %}<tr><td class="chk"><input type="checkbox" name="inv" value="{{ i.id }}" checked aria-label="Factuur {{ i.number }} meenemen"></td>
-        <td><a href="{{ url_for('debiteuren.detail', sid=i.id) }}"><b>{{ i.number }}</b></a>{% if i.pdf_file_id %} <a class="ticon" href="{{ url_for('main.file', fid=i.pdf_file_id) }}" target="_blank" data-pdf="Factuur {{ i.number }}" title="Factuur">{{ icon('pdf') }}</a>{% else %} <span class="small" style="color:var(--bad)">geen PDF</span>{% endif %}</td>
+        <td><a href="{{ url_for('debiteuren.detail', sid=i.id) }}"><b>{{ i.number }}</b></a>{% if i.pdf_file_id %} <a class="ticon" href="{{ url_for('main.file', fid=i.pdf_file_id) }}" data-pdf="Factuur {{ i.number }}" title="Factuur">{{ icon('pdf') }}</a>{% else %} <span class="small" style="color:var(--bad)">geen PDF</span>{% endif %}</td>
         <td class="hide-m">{{ i.invoice_date|date if i.invoice_date else '–' }}</td><td class="nowrap">{{ i.due_date|date if i.due_date else '–' }}{% if i.days_over %} <span class="small muted">({{ i.days_over }} dg)</span>{% endif %}</td>
         <td class="num nowrap">{{ (i.open_amount if i.open_amount is not none else i.amount)|eur(2) }}</td>
         <td class="hide-m small muted">{% if i.dun_level %}{{ LEVELS[i.dun_level] }} {{ i.dunned_at|dt('%d-%m') }}{% endif %}</td></tr>{% endfor %}

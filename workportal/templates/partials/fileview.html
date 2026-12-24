@@ -1,0 +1,7 @@
+{#- Link naar een bestand in de juiste WorkPortal-viewer (PDF, afbeelding, Excel/Word/mail via app.js), met terug naar deze pagina. -#}
+{% macro view_url(url, name, title=None) -%}
+{%- set n = (name or '')|lower -%}
+{%- if n.endswith('.pdf') -%}{{ url_for('main.pdfview', src=url, terug=request.full_path.rstrip('?'), titel=title or name) }}
+{%- elif n.endswith(('.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp')) -%}{{ url_for('main.imgview', src=url, terug=request.full_path.rstrip('?'), titel=title or name) }}
+{%- else -%}{{ url }}{%- endif -%}
+{%- endmacro %}

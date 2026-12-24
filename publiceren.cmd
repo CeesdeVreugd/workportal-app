@@ -12,7 +12,7 @@ setlocal
 
 set "DOEL=C:\1 Automatiserings projecten\DeVreugdProductietechniek\WorkPortal-App\WorkPortal"
 set "REPO=https://github.com/CeesdeVreugd/workportal-app.git"
-set "OMSCHRIJVING=WorkPortal V266: getal op het app-icoon voor openstaande acties, instelbaar per gebruiker"
+set "OMSCHRIJVING=WorkPortal V268: vraag om meldingen aan te zetten op de telefoon, bureaubladmelding (badge), gelijke vinkjes"
 
 echo.
 echo ============================================

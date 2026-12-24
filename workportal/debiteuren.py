@@ -777,7 +777,7 @@ def detail(sid):
         proj = None
     letters = _letters_for_invoice(sid)
     cust = query("SELECT invoice_email FROM customers WHERE id = ?", (s["customer_id"],), one=True) if s["customer_id"] else None
-    return render_template("debiteuren/detail.html", s=s, letters=letters, log=invoice_log(sid), LEVELS=LEVELS, cust=cust, today=_today().isoformat(), proj=proj, others=others, days=days, STATUS_LABEL=STATUS_LABEL,
+    return render_template("debiteuren/detail.html", s=s, letters=letters, log=invoice_log(sid), extras=__import__("workportal.util", fromlist=["files_for"]).files_for("sales_invoice", sid, "send_extra"), LEVELS=LEVELS, cust=cust, today=_today().isoformat(), proj=proj, others=others, days=days, STATUS_LABEL=STATUS_LABEL,
                            info=json.loads(s["pdf_json"]) if s["pdf_json"] else {})
 
 

@@ -1020,6 +1020,16 @@ Op een tablet of pc die door meerdere mensen wordt gebruikt: knop **Andere gebru
 ## V189 (2.13.5)
 - Projecten en orders: blok **Logboek** onderaan (wie wanneer wat): aanmaken, wijzigen (met welke velden), afronden/heropenen, omzetten, gespreksnotities (ook verwijderen), afvinkpunten, actiepunten, aantekeningen, 3D-modellen, opleverdocumenten, bestanden in de map, afdrukken en certificaten mailen. De laatste 15 zichtbaar, de rest via "Alles tonen".
 
+## V268 (2.30.2)
+- Telefoon: staan meldingen op dit apparaat nog niet aan, dan vraagt WorkPortal onderin het scherm "Meldingen aanzetten?" (Aanzetten / Niet nu; "Niet nu" vraagt na 7 dagen opnieuw). Ook als er wel toestemming is maar het apparaat niet is aangemeld.
+- Mijn account: "Getal op het app-icoon" heet nu **Bureaubladmelding (badge)**, met uitleg waar het op de iPhone staat (Instellingen › Meldingen › WorkPortal › Badges).
+- Vinkjes zijn overal even groot en staan bovenaan bij tekst over twee regels.
+
+## V267 (2.30.1)
+- Verkoopfacturen: alle PDF's openen in de WorkPortal-viewer (met terug-knop) in plaats van een los tabblad: werkbon "bekijken", bijlagen bij de mail (klaarzetten en verzonden), herinnerings-/aanmaningsbrieven. Foto-bijlagen openen in de afbeeldingsviewer.
+- Factuurkaart: bij "Verzenden aan de klant" staan nu ook de meegestuurde bijlagen (bijv. de werkbon).
+- Nieuwe macro partials/fileview.html (view_url): kiest de juiste viewer op bestandstype.
+
 ## V266 (2.30.0)
 - **Getal op het app-icoon** (telefoon, WorkPortal op het beginscherm): aantal openstaande acties. Per gebruiker instelbaar bij Mijn account › Getal op het app-icoon. Keuzes: taken (nieuw/vandaag), inkoopfacturen voor jou, betalingsherinneringen van leveranciers, verkoopfacturen klaarzetten/goedkeuren, herinneringen klaar om te versturen, vervallen verkoopfacturen, nieuwe orders uit Komdex. Standaard: taken, inkoopfacturen voor jou, verkoopfacturen klaarzetten/goedkeuren.
 - Bijgewerkt bij het openen van WorkPortal, elke 5 minuten zolang hij open is, en bij elke pushmelding (ook als de app dicht is). Badging API (navigator.setAppBadge); /api/badge geeft het aantal.

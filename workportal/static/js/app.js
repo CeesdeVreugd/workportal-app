@@ -135,12 +135,47 @@
       var n = js.count || 0;
       (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {});
       var st = document.getElementById("badgestat");
-      if (st) st.textContent = "Nu op het icoon: " + (n || "niets");
+      if (st) st.textContent = "Nu op het icoon (badge): " + (n || "niets");
     }).catch(function () {});
   };
   WP.updateBadge();
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") WP.updateBadge(); });
   setInterval(function () { if (document.visibilityState === "visible") WP.updateBadge(); }, 5 * 60 * 1000);
+  // Telefoon: vragen of meldingen aan mogen (nodig voor pushmeldingen en het getal op het app-icoon)
+  (function () {
+    if ((document.body.getAttribute("data-uid") || "0") === "0") return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (!window.matchMedia("(max-width: 900px)").matches) return;   // alleen de telefoonversie
+    if (/\/(login|inloggen|account)/.test(location.pathname)) return;
+    var KEY = "wp_pushask_later", later = 0;
+    try { later = parseInt(localStorage.getItem(KEY) || "0", 10) || 0; } catch (x) {}
+    if (Date.now() < later) return;
+    function ask(text) {
+      var box = document.createElement("div");
+      box.className = "pushask"; box.setAttribute("role", "dialog");
+      box.innerHTML = '<b>Meldingen aanzetten?</b><p>' + text + '</p><div class="actions">' +
+        '<button type="button" class="btn primary sm" data-a="on">Aanzetten</button>' +
+        '<button type="button" class="btn ghost sm" data-a="later">Niet nu</button></div><p class="small" data-s style="margin:8px 0 0"></p>';
+      document.body.appendChild(box);
+      box.addEventListener("click", function (e) {
+        var a = e.target.getAttribute && e.target.getAttribute("data-a");
+        if (a === "later") {
+          try { localStorage.setItem(KEY, String(Date.now() + 7 * 864e5)); } catch (x) {}
+          box.remove();
+        } else if (a === "on") {
+          WP.enablePush(box.querySelector("[data-s]"));
+          setTimeout(function () { if (Notification.permission !== "default") { WP.updateBadge(); setTimeout(function () { box.remove(); }, 2500); } }, 1500);
+        }
+      });
+    }
+    var text = "Dan krijg je een melding bij nieuwe taken, vragen en facturen, en staat het aantal openstaande acties als bureaubladmelding (badge) op het WorkPortal-icoon.";
+    if (Notification.permission === "default") { ask(text); return; }
+    if (Notification.permission === "granted") {
+      // wel toestemming, maar dit apparaat staat (nog) niet aangemeld voor pushmeldingen
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+        .then(function (sub) { if (!sub) ask(text); }).catch(function () {});
+    }
+  })();
   (function () {
     var st = document.getElementById("badgestat");
     if (st && !("setAppBadge" in navigator)) st.textContent = "Deze browser ondersteunt geen getal op het icoon. Op iPhone: open WorkPortal vanaf het beginscherm.";

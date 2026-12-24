@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/fileview.html" import view_url %}
 {% block title %}Factuur {{ s.number }} verzenden{% endblock %}
 {% block content %}
 {% set pdf_url = url_for('main.file', fid=s.pdf_file_id) if s.pdf_file_id else None %}
@@ -39,7 +40,7 @@
     <p class="small muted" style="margin:2px 0 10px">{{ 'Dit is een service/onderhoud-order' if service_order else 'Bij deze order hoort een serviceticket' }} en er {{ 'is een afgetekende werkbon' if wbq|length == 1 else 'zijn afgetekende werkbonnen' }}. Wil je {{ 'hem' if wbq|length == 1 else 'ze' }} als bijlage met de factuur meesturen?</p>
     {% for w in wbq %}<label class="check"><input type="checkbox" name="vid" value="{{ w.vid }}" checked>
       <span>Ticket {{ w.ticket_no }} · bezoek {{ w.date|date }} · getekend door {{ w.signed_name or '?' }}{% if w.title %} <span class="muted">({{ w.title }})</span>{% endif %}
-      · <a href="{{ url_for('service.werkbon', tid=w.tid, vid=w.vid) }}" target="_blank" rel="noopener">bekijken</a></span></label>{% endfor %}
+      · <a href="{{ url_for('main.pdfview', src=url_for('service.werkbon', tid=w.tid, vid=w.vid), terug=request.path, titel='Werkbon ' ~ w.ticket_no) }}">bekijken</a></span></label>{% endfor %}
     <div class="actions" style="margin-top:10px">
       <button class="btn primary" name="action" value="werkbon_ja">{{ icon('plus') }}Bijvoegen</button>
       <button class="btn ghost" name="action" value="werkbon_nee">Niet bijvoegen</button>
@@ -58,7 +59,7 @@
     <label class="f">Tekst<textarea name="body" rows="9">{{ s.send_body or '' }}</textarea>{% if editable %}<span class="hint"><button class="linkbtn" name="action" value="tekst" formnovalidate>Standaardtekst terugzetten</button></span>{% endif %}</label>
     <div class="f"><span>Bijlagen</span>
       <div class="small">{{ icon('pdf') }} Factuur_{{ s.number }}.pdf</div>
-      {% for x in extras %}<div class="small">{{ icon('file') }} <a href="{{ url_for('main.file', fid=x.id) }}" target="_blank" rel="noopener">{{ x.filename }}</a>
+      {% for x in extras %}<div class="small">{{ icon('file') }} <a href="{{ view_url(url_for('main.file', fid=x.id), x.filename) }}">{{ x.filename }}</a>
         {% if editable %}<button class="linkbtn" name="action" value="bijlage_weg" formnovalidate onclick="this.form.fid.value='{{ x.id }}'">verwijderen</button>{% endif %}</div>{% endfor %}
       <input type="hidden" name="fid" value="">
       {% if editable %}<input type="file" name="extra" multiple style="margin-top:6px"><span class="hint" style="display:block">Bijv. een werkbon of urenstaat; wordt bij Opslaan toegevoegd.</span>{% endif %}</div>
@@ -78,7 +79,7 @@
       <dt>Aan</dt><dd><b>{{ s.send_to or '–' }}</b></dd>
       <dt>CC</dt><dd>{% for a in fixed_cc + (s.send_cc.split(', ') if s.send_cc else []) %}<span class="mp-addr">{{ a }}</span>{% else %}–{% endfor %}</dd>
       <dt>Onderwerp</dt><dd><b>{{ s.send_subject }}</b></dd>
-      <dt>Bijlagen</dt><dd>{% if s.pdf_file_id %}<a href="{{ url_for('main.pdfview', src=url_for('main.file', fid=s.pdf_file_id), terug=request.path, titel='Factuur ' ~ s.number) }}">{{ icon('pdf') }} Factuur_{{ s.number }}.pdf</a>{% endif %}{% for x in extras %}<br><a href="{{ url_for('main.file', fid=x.id) }}" target="_blank" rel="noopener">{{ icon('file') }} {{ x.filename }}</a>{% endfor %}</dd>
+      <dt>Bijlagen</dt><dd>{% if s.pdf_file_id %}<a href="{{ url_for('main.pdfview', src=url_for('main.file', fid=s.pdf_file_id), terug=request.path, titel='Factuur ' ~ s.number) }}">{{ icon('pdf') }} Factuur_{{ s.number }}.pdf</a>{% endif %}{% for x in extras %}<br><a href="{{ view_url(url_for('main.file', fid=x.id), x.filename) }}">{{ icon('file') }} {{ x.filename }}</a>{% endfor %}</dd>
     </dl>
     <div class="mp-body">{{ preview }}</div>
   </section>

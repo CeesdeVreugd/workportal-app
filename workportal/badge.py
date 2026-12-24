@@ -1,4 +1,4 @@
-"""Getal op het app-icoon (telefoon, als WorkPortal op het beginscherm staat): openstaande acties van de gebruiker.
+"""Bureaubladmelding / badge: getal op het app-icoon (telefoon, als WorkPortal op het beginscherm staat): openstaande acties van de gebruiker.
 Per gebruiker instelbaar welke acties meetellen (Mijn account)."""
 import json
 

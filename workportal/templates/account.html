@@ -6,7 +6,7 @@
 <div class="grid g2 stack">
   <section class="card">
     <h2>Pushmeldingen op dit apparaat</h2>
-    <p class="muted">Nodig voor de druktest-herinnering "terug naar leiding". Op iPhone werkt dit alleen als WorkPortal op het beginscherm staat (Deel → Zet op beginscherm).</p>
+    <p class="muted">Nodig voor meldingen bij nieuwe taken, vragen en facturen, de druktest-herinnering en de bureaubladmelding (badge) op het app-icoon. Op iPhone werkt dit alleen als WorkPortal op het beginscherm staat (Deel → Zet op beginscherm).</p>
     <p class="small">Actieve apparaten met meldingen: <b>{{ subs }}</b></p>
     <div class="actions">
       <button class="btn primary" type="button" onclick="WP.enablePush(document.getElementById('pushstat'))">{{ icon('bell') }}Meldingen aanzetten</button>
@@ -15,8 +15,8 @@
     <p id="pushstat" class="small" style="margin-top:12px"></p>
   </section>
   <section class="card" id="icoon">
-    <h2>Getal op het app-icoon</h2>
-    <p class="muted small">Op je telefoon toont het WorkPortal-icoon op het beginscherm een getal zolang er openstaande acties zijn. Kies wat meetelt.</p>
+    <h2>Bureaubladmelding (badge)</h2>
+    <p class="muted small">Het rode getal op het WorkPortal-icoon op je beginscherm, zolang er openstaande acties zijn. Apple noemt dit een <b>badge</b> (Instellingen › Meldingen › WorkPortal › Badges). Kies wat meetelt.</p>
     <form method="post" action="{{ url_for('main.account_badge') }}" data-no-draft>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% for key, label, on, n in badge_opts %}
@@ -25,7 +25,7 @@
       <div class="actions" style="margin-top:10px"><button class="btn primary">Opslaan</button></div>
     </form>
     <p class="small" id="badgestat" style="margin-top:10px"></p>
-    <p class="muted small">Werkt op iPhone/iPad (iOS 16.4 of nieuwer) als WorkPortal op het beginscherm staat en meldingen aan staan, en op Android en de pc als WorkPortal als app is geïnstalleerd. Het getal wordt bijgewerkt als je WorkPortal opent en bij elke pushmelding.</p>
+    <p class="muted small">Werkt op iPhone/iPad (iOS 16.4 of nieuwer) als WorkPortal op het beginscherm staat, meldingen aan staan en Badges aan staat bij Instellingen › Meldingen › WorkPortal, en op Android en de pc als WorkPortal als app is geïnstalleerd. Het getal wordt bijgewerkt als je WorkPortal opent en bij elke pushmelding.</p>
   </section>
   <section class="card">
     <h2>Mijn apparaten</h2>
